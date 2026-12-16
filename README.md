@@ -17,7 +17,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - From Today or Inbox, tap **Capture** to write a note, select screenshots, or import a document or an audio file. LifeOS also appears in Android’s share menu for supported content.
 - Use **Memory** or global search to find captures and tasks, including screenshot text. Review suggestions in **Actions**, where you can confirm them, change due dates, or schedule reminders.
 - In **Settings**, open **NotifyIQ and app allowlist** to grant Android notification access and select apps. LifeOS begins with an empty allowlist. Open **DayBrief schedule** to choose when morning and evening summaries appear.
-- Ask **AI** about your saved information. The offline provider can link answers back to the original captures and tasks.
+- Ask **AI** about saved information. The offline provider links answers to original captures and tasks. V2 can also use OpenAI, Gemini, OpenAI-compatible services or an HTTPS-protected Ollama endpoint. Select the provider in **AI settings**, save its credentials, test the saved connection, and select a model. Review the exact request before sending personal context.
+- Choose English, Hindi or Telugu OCR in **Settings** before importing screenshots and scanned PDFs. Connected tests verify synthetic text in all three. Existing captures keep their originals.
+- Filter **Memory** by date, capture type, category, source or tag. Open a capture to review and connect related memories. Filter **Actions** to review commitments.
 - In **Privacy Centre**, enable the app lock, set retention, export a ZIP of saved data, or delete it. The ZIP is unencrypted. App-private original attachments rely on Android device storage protections, while the database uses app-level encryption.
 
 ## Build and test

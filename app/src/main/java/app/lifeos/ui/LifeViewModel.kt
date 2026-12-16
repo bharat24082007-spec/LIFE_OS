@@ -13,6 +13,9 @@ import app.lifeos.notify.NotificationSettings
 import app.lifeos.notify.ReminderScheduler
 import app.lifeos.data.LifeDatabase
 import app.lifeos.capture.ImportBatch
+import app.lifeos.capture.CommitmentKind
+import app.lifeos.capture.OcrLanguage
+import app.lifeos.capture.OcrSettings
 import app.lifeos.capture.ImportManager
 import androidx.lifecycle.viewModelScope
 import app.lifeos.data.Appearance
@@ -45,6 +48,7 @@ class LifeViewModel @Inject constructor(
     private val repository: LifeRepository,
     private val appearanceRepository: AppearanceRepository,
     private val imports: ImportManager,
+    private val ocrSettings: OcrSettings,
     private val reminderScheduler: ReminderScheduler,
     private val notificationSettings: NotificationSettings,
     private val briefScheduler: DayBriefScheduler,
@@ -68,6 +72,9 @@ class LifeViewModel @Inject constructor(
     val display = appearanceRepository.preferences.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayPreferences()
     )
+
+    val ocrLanguage = ocrSettings.language.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrLanguage.LATIN)
+    fun ocrLanguage(option: OcrLanguage) = perform("Couldn’t update the OCR language.") { ocrSettings.select(option) }
 
     val allowedPackages = notificationSettings.allowed.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet()
@@ -142,6 +149,14 @@ class LifeViewModel @Inject constructor(
     fun original(key: String): Uri = imports.fileUri(key)
     fun retryImport(id: Long) = perform("Couldn’t retry text extraction.") {
         if (repository.retryImport(id)) imports.enqueue(id)
+    }
+
+    fun memoryConnections(id: Long) = repository.related(id)
+    fun linkMemory(id: Long, related: Long, connect: Boolean) = perform("Couldn’t update the memory link.") {
+        repository.connect(id, related, connect)
+    }
+    fun markCommitment(id: Long, kind: CommitmentKind?) = perform("Couldn’t update the commitment.") {
+        repository.markCommitment(id, kind)
     }
 
     fun capture(id: Long) = repository.capture(id)

@@ -6,4 +6,6 @@ Network AI is opt-in. Each request shows its destination and proposed text befor
 
 Ordinary V1 ZIP export is unencrypted. Original attachments currently rely on Android app-private storage protections. See the roadmap for app-level attachment encryption, portable restore and Bridge verification.
 
+The Telugu OCR model is from [Tesseract tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0). The pinned model SHA-256 is `d10691fddd5b67802e1c12800ebb321d3b8bcd8d24a2ac3ff206f93188c04ab5`. Its license is packaged as an app asset.
+
 Report a vulnerability using a private GitHub security advisory if available. Avoid including real personal captures, API keys or unredacted logs.

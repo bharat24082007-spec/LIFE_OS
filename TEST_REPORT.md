@@ -10,3 +10,7 @@ All 11 Android tests passed on the isolated Android 17 emulator `LifeOS_V2`. The
 
 The debug APK and test APK built successfully. All 12 JVM tests and 13 Android tests passed on the dedicated API 37 emulator without a default network. Android Lint reported zero errors. Added coverage for the version 3→4 migration, durable conversation creation, renaming and deletion, protocol parsing, and rejection of unsafe provider addresses. Live third-party endpoints were not contacted.
 
+## V2 memory, commitment and multilingual milestone
+
+The debug APK and lint run succeeded with zero lint errors. All 16 JVM tests and 14 Android tests passed on the isolated offline emulator. The Android suite exercised the schema 3→4→5 upgrade and recognized synthetic Hindi and Telugu screenshots using the bundled engines. JVM fixtures covered transcript-safe commitment detection, relative dates, title resemblance and conflicting deadlines. Field accuracy on physical-device photography remains open.
+

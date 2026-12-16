@@ -9,6 +9,7 @@ import androidx.room.Fts4
 import androidx.room.FtsOptions
 import androidx.room.OnConflictStrategy
 import app.lifeos.capture.CaptureCategory
+import app.lifeos.capture.CommitmentKind
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -59,7 +60,8 @@ data class Task(
     val priority: Priority = Priority.NORMAL,
     val dueDay: Long? = null,
     val sourceId: Long? = null,
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val commitment: CommitmentKind? = null
 )
 
 enum class CaptureKind(val label: String) {
@@ -163,6 +165,9 @@ interface TaskDao {
     @Query("UPDATE tasks SET title = :title, details = :details, dueDay = :dueDay, priority = :priority WHERE id = :id")
     suspend fun edit(id: Long, title: String, details: String, dueDay: Long?, priority: Priority)
 
+    @Query("UPDATE tasks SET commitment = :kind WHERE id = :id")
+    suspend fun setCommitment(id: Long, kind: CommitmentKind?)
+
     @Query("DELETE FROM tasks")
     suspend fun deleteAll()
 
@@ -203,11 +208,34 @@ interface ReminderDao {
     suspend fun delete(id: Long)
 }
 
+@Entity(
+    tableName = "memory_links", primaryKeys = ["leftId", "rightId"],
+    foreignKeys = [
+        ForeignKey(entity = CapturedItem::class, parentColumns = ["id"], childColumns = ["leftId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = CapturedItem::class, parentColumns = ["id"], childColumns = ["rightId"], onDelete = ForeignKey.CASCADE)
+    ],
+    indices = [Index("rightId")]
+)
+data class MemoryLink(val leftId: Long, val rightId: Long)
+
+@Dao
+interface MemoryLinkDao {
+    @Query("SELECT * FROM memory_links WHERE leftId = :id OR rightId = :id")
+    fun observe(id: Long): Flow<List<MemoryLink>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun connect(item: MemoryLink): Long
+
+    @Query("DELETE FROM memory_links WHERE leftId = :left AND rightId = :right")
+    suspend fun disconnect(left: Long, right: Long)
+}
+
 @Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class,
-    AiConversation::class, AiTurn::class], version = 4, exportSchema = true)
+    AiConversation::class, AiTurn::class, MemoryLink::class], version = 5, exportSchema = true)
 abstract class LifeDatabase : RoomDatabase() {
     abstract fun captures(): CaptureDao
     abstract fun tasks(): TaskDao
     abstract fun reminders(): ReminderDao
     abstract fun conversations(): ConversationDao
+    abstract fun memoryLinks(): MemoryLinkDao
 }

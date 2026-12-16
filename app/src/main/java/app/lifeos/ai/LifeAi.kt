@@ -77,14 +77,19 @@ class RuleBasedProvider @Inject constructor() : AiProvider {
     override suspend fun answer(question: String, grounding: AiGrounding): AiResponse {
         val query = question.lowercase()
         val open = grounding.tasks.filter { it.state == TaskState.PENDING || it.state == TaskState.IN_PROGRESS }
-        if ("deadline" in query || "commitment" in query || "task" in query) {
+        if ("deadline" in query || "commitment" in query || "task" in query || "prioritize" in query) {
+            val relevant = if ("commitment" in query) open.filter { it.commitment != null } else open
+            val tomorrow = grounding.today + 1
+            val thisWeek = java.time.LocalDate.ofEpochDay(grounding.today)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY)).toEpochDay()
             val matches = when {
-                "tomorrow" in query -> open.filter { it.dueDay == grounding.today + 1 }
-                "today" in query -> open.filter { it.dueDay == grounding.today }
-                "overdue" in query -> open.filter { it.dueDay?.let { date -> date < grounding.today } == true }
-                "deadline" in query -> open.filter { it.dueDay?.let { date -> date >= grounding.today } == true }
+                "tomorrow" in query -> relevant.filter { it.dueDay == tomorrow }
+                "this week" in query -> relevant.filter { it.dueDay?.let { day -> day in grounding.today..thisWeek } == true }
+                "today" in query -> relevant.filter { it.dueDay == grounding.today }
+                "overdue" in query -> relevant.filter { it.dueDay?.let { date -> date < grounding.today } == true }
+                "deadline" in query -> relevant.filter { it.dueDay?.let { date -> date >= grounding.today } == true }
                 "completed" in query -> grounding.tasks.filter { it.state == TaskState.COMPLETED }
-                else -> open
+                else -> relevant
             }.take(10)
             if (matches.isEmpty()) return AiResponse("I found no tasks matching that request.")
             val answer = matches.joinToString("\n") {

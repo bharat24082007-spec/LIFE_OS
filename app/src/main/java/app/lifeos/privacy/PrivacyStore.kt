@@ -138,6 +138,7 @@ class PrivacyStore @Inject constructor(
                     put("dueEpochDay", task.dueDay ?: JSONObject.NULL)
                     put("completedAt", task.completedAt ?: JSONObject.NULL)
                     put("priority", task.priority.name)
+                    put("commitment", task.commitment?.name ?: JSONObject.NULL)
                 }
             }))
             put("reminders", JSONArray(schedules.map { reminder ->

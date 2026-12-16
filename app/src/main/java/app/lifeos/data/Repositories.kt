@@ -3,6 +3,13 @@ package app.lifeos.data
 import android.content.Context
 import app.lifeos.privacy.EncryptedDatabaseFactory
 import app.lifeos.capture.CaptureIntelligence
+import app.lifeos.capture.CommitmentDetector
+import app.lifeos.capture.CommitmentKind
+import app.lifeos.memory.MemorySignals
+import java.time.Instant
+import java.time.ZoneId
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import app.lifeos.capture.ftsPrefixQuery
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +44,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): LifeDatabase =
         Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
             .openHelperFactory(EncryptedDatabaseFactory(context))
-            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration)
+            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration)
             .build()
 
     @Provides
@@ -58,6 +65,28 @@ class LifeRepository @Inject constructor(
 
     fun capture(id: Long) = captureDao.observe(id)
     fun task(id: Long) = taskDao.observe(id)
+
+    fun related(id: Long) = combine(captureDao.observe(id), captures, database.memoryLinks().observe(id)) { anchor, items, links ->
+        val linked = links.map { if (it.leftId == id) it.rightId else it.leftId }.toSet()
+        val connections = items.filter { it.id in linked && it.deletedAt == null }
+        MemoryConnections(connections,
+            anchor?.takeIf { it.deletedAt == null }?.let {
+                MemorySignals.related(it, items.asSequence().filterNot { entry -> entry.id in linked })
+            }.orEmpty())
+    }.flowOn(Dispatchers.Default)
+
+    suspend fun connect(source: Long, target: Long, connect: Boolean) = database.withTransaction {
+        require(source != target)
+        val left = minOf(source, target)
+        val right = maxOf(source, target)
+        if (connect) {
+            require(listOf(left, right).all { captureDao.get(it)?.let { item -> item.deletedAt == null } == true })
+            database.memoryLinks().connect(MemoryLink(left, right))
+        } else database.memoryLinks().disconnect(left, right)
+        Unit
+    }
+
+    suspend fun markCommitment(id: Long, kind: CommitmentKind?) = taskDao.setCommitment(id, kind)
 
     suspend fun saveNote(id: Long?, title: String, body: String): Long {
         val cleanBody = body.trim()
@@ -129,12 +158,22 @@ class LifeRepository @Inject constructor(
     }
 
     private suspend fun createSuggestion(id: Long, text: String) {
-        val action = CaptureIntelligence.inspect(text).action ?: return
-        if (taskDao.candidates(id, action.statement).isNotEmpty()) return
-        val review = if (action.reviewDate) "Check the source for the deadline." else ""
+        val source = captureDao.get(id) ?: return
+        val anchor = source.createdAt.takeIf { source.kind in setOf(CaptureKind.NOTE, CaptureKind.NOTIFICATION) }
+            ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+        val commitment = CommitmentDetector.detect(text, anchor)
+        val action = CaptureIntelligence.inspect(text).action
+        val statement = commitment?.statement ?: action?.statement ?: return
+        val due = commitment?.dueDay ?: action?.dueDay
+        if (taskDao.candidates(id, statement).isNotEmpty()) return
+        val review = when {
+            commitment != null -> "Review the source and confirm this ${commitment.kind.label.lowercase()}."
+            action?.reviewDate == true -> "Check the source for the deadline."
+            else -> ""
+        }
         taskDao.insert(Task(
-            title = action.statement, details = review, createdAt = clock.millis(),
-            sourceId = id, dueDay = action.dueDay, state = TaskState.SUGGESTED
+            title = statement, details = review, createdAt = clock.millis(), sourceId = id, dueDay = due,
+            state = TaskState.SUGGESTED, commitment = commitment?.kind
         ))
     }
 
@@ -166,6 +205,11 @@ class LifeRepository @Inject constructor(
         taskDao.setState(id, state, clock.millis().takeIf { state == TaskState.COMPLETED })
     }
 }
+
+data class MemoryConnections(
+    val linked: List<CapturedItem> = emptyList(),
+    val suggested: List<app.lifeos.memory.RelatedMemory> = emptyList()
+)
 
 internal fun parseDueDay(value: String): Long? {
     val clean = value.trim()

@@ -233,7 +233,7 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel) {
                     composable("briefing") { BriefingScreen(captures, tasks, model, openCapture, openTask) }
                     composable("capture/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
                         val id = checkNotNull(it.arguments).getLong("id")
-                        CaptureDetails(id, model, back) { nav.navigate("note/$id") }
+                        CaptureDetails(id, model, back, openCapture) { nav.navigate("note/$id") }
                     }
                     composable("note/{id}") {
                         NoteRoute(it.arguments?.getString("id")?.toLongOrNull(), model, back)

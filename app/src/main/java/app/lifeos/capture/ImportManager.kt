@@ -24,6 +24,8 @@ import app.lifeos.data.ProcessingStage
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import kotlinx.coroutines.flow.first
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -199,6 +201,7 @@ class ImportManager @Inject constructor(
 interface ImportEntryPoint {
     fun repository(): LifeRepository
     fun imports(): ImportManager
+    fun ocr(): OcrSettings
 }
 
 class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -210,9 +213,10 @@ class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (item.stage != ProcessingStage.WAITING) return@withContext Result.success()
         try {
             val file = entry.imports().file(checkNotNull(item.attachment))
+            val language = entry.ocr().language.first()
             val text = when {
-                item.kind == CaptureKind.SCREENSHOT -> LocalTextRecognition.image(file)
-                item.mime == "application/pdf" -> LocalTextRecognition.pdf(file)
+                item.kind == CaptureKind.SCREENSHOT -> LocalTextRecognition.image(file, applicationContext, language)
+                item.mime == "application/pdf" -> LocalTextRecognition.pdf(file, applicationContext, language)
                 else -> file.inputStream().reader(Charsets.UTF_8).use { reader ->
                     val buffer = CharArray(MAX_TEXT)
                     var length = 0
@@ -236,17 +240,17 @@ class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 }
 
 object LocalTextRecognition {
-    suspend fun image(file: File): String {
+    suspend fun image(file: File, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2600) sample *= 2
         val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw IOException("Invalid image")
-        return recognize(bitmap)
+        return recognize(bitmap, context, language)
     }
 
-    suspend fun pdf(file: File): String {
+    suspend fun pdf(file: File, context: Context, language: OcrLanguage): String {
         val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         val renderer = try {
             PdfRenderer(descriptor)
@@ -265,17 +269,23 @@ object LocalTextRecognition {
                             page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         }
                     }
-                    appendLine(recognize(bitmap))
+                    appendLine(recognize(bitmap, context, language))
                     if (length >= MAX_TEXT) break
                 }
             }
         }
     }
 
-    private suspend fun recognize(bitmap: Bitmap): String {
-        val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private suspend fun recognize(bitmap: Bitmap, context: Context?, language: OcrLanguage): String {
+        if (language == OcrLanguage.TELUGU) {
+            return try { TeluguRecognition.recognize(checkNotNull(context), bitmap) } finally { bitmap.recycle() }
+        }
+        val client = when (language) {
+            OcrLanguage.HINDI -> TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build())
+            else -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }
         try {
-            return client.process(InputImage.fromBitmap(bitmap, 0)).await().text
+            return client.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { bitmap.recycle() }.await().text
         } finally {
             client.close()
         }

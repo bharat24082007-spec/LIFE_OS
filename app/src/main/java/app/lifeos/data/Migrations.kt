@@ -22,6 +22,18 @@ val CaptureMigration = object : Migration(1, 2) {
     }
 }
 
+val IntelligenceMigration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tasks ADD COLUMN commitment TEXT")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS memory_links (
+            leftId INTEGER NOT NULL, rightId INTEGER NOT NULL, PRIMARY KEY(leftId, rightId),
+            FOREIGN KEY(leftId) REFERENCES captures(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+            FOREIGN KEY(rightId) REFERENCES captures(id) ON UPDATE NO ACTION ON DELETE CASCADE
+        )""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_memory_links_rightId ON memory_links(rightId)")
+    }
+}
+
 val ConversationMigration = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS ai_conversations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, updatedAt INTEGER NOT NULL)")

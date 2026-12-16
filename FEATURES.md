@@ -6,4 +6,7 @@
 | Offline LifeAI and persistent conversation history | Implemented and automatically verified with local data and migration fixtures |
 | OpenAI, Gemini, compatible endpoints and Ollama | Implemented. Protocol parsing and HTTPS validation passed fixtures. Live connections require credentials or user-configured hardware |
 | Biometric lock and background alarm timing | Implemented. Physical-device verification is pending |
-| Android on-device model runtime, Telugu OCR, portable restore and full Windows integration | Open in the V2 roadmap |
+| Hindi and Telugu screenshot OCR | Implemented and automatically verified with rendered synthetic text |
+| Commitment classification and relative dates | Implemented and automatically verified with representative English, Hindi and Telugu fixtures |
+| Filtered memory and related-capture recommendations | Implemented. Unit fixtures cover fuzzy title matching and contrasting deadlines |
+| Android on-device language-model runtime, portable restore and full Windows integration | Open in the V2 roadmap |

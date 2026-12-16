@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.getValue
 import app.lifeos.capture.CaptureIntelligence
+import app.lifeos.capture.CommitmentKind
+import app.lifeos.data.MemoryConnections
 import app.lifeos.data.CaptureKind
 import app.lifeos.data.ProcessingStage
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +85,9 @@ private fun NoteEditor(note: CapturedItem?, model: LifeViewModel, back: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, edit: () -> Unit) {
+fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, openCapture: (Long) -> Unit, edit: () -> Unit) {
+    val related by remember(id, model) { model.memoryConnections(id) }.collectAsStateWithLifecycle(MemoryConnections())
+    var approveLink by rememberSaveable { mutableStateOf<Long?>(null) }
     ObserveRecord(remember(id, model) { model.capture(id) }, "Capture unavailable") { note ->
         var confirm by rememberSaveable { mutableStateOf(false) }
         var editTags by rememberSaveable { mutableStateOf(false) }
@@ -146,6 +151,30 @@ fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, edit: () ->
                     TextButton(onClick = { model.trash(id, back) }, modifier = Modifier.testTag("trash-capture")) { Text("Move to Trash") }
                 }
             }
+            if (related.linked.isNotEmpty()) SectionHeading("Connected memories")
+            related.linked.forEach { record ->
+                CaptureRow(record) { openCapture(record.id) }
+                TextButton(onClick = { model.linkMemory(id, record.id, false) }) { Text("Remove connection") }
+            }
+            if (related.suggested.isNotEmpty()) SectionHeading("Related suggestions")
+            related.suggested.forEach { match ->
+                CaptureRow(match.item) { openCapture(match.item.id) }
+                Text("${match.confidence}% relevance" +
+                    if (match.deadlineDiffers) " · Sources mention different deadlines" else "")
+                TextButton(onClick = { approveLink = match.item.id }) { Text("Review connection") }
+            }
+        }
+        approveLink?.let { candidate ->
+            AlertDialog(
+                onDismissRequest = { approveLink = null },
+                title = { Text("Connect these memories?") },
+                text = { Text("Both original records and any confirmed deadlines will be kept.") },
+                confirmButton = { TextButton(onClick = {
+                    model.linkMemory(id, candidate, true)
+                    approveLink = null
+                }) { Text("Connect") } },
+                dismissButton = { TextButton(onClick = { approveLink = null }) { Text("Cancel") } }
+            )
         }
         if (editTags) AlertDialog(
             onDismissRequest = { editTags = false },
@@ -180,6 +209,7 @@ private fun TaskEditor(task: Task?, model: LifeViewModel, back: () -> Unit, open
     var date by rememberSaveable(task?.id) { mutableStateOf(task?.dueDay?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty()) }
     var priority by rememberSaveable(task?.id) { mutableStateOf(task?.priority ?: Priority.NORMAL) }
     val invalidDate = runCatching { parseDueDay(date) }.isFailure
+    var commitmentOpen by rememberSaveable { mutableStateOf(false) }
     EditorColumn {
         PageTitle(if (task == null) "New task" else "Task details",
             task?.let {
@@ -200,6 +230,9 @@ private fun TaskEditor(task: Task?, model: LifeViewModel, back: () -> Unit, open
         Button(onClick = { model.saveTask(task?.id, title, details, date, priority, back) },
             enabled = title.isNotBlank() && !invalidDate) { Text("Save task") }
         if (task != null) {
+            TextButton(onClick = { commitmentOpen = true }) {
+                Text(task.commitment?.let { "Commitment · ${it.label}" } ?: "Track as commitment")
+            }
             TaskReminder(task, model)
             val context = LocalContext.current
             val day = task.dueDay
@@ -240,6 +273,24 @@ private fun TaskEditor(task: Task?, model: LifeViewModel, back: () -> Unit, open
                 onClick = { model.taskState(task.id, TaskState.DISMISSED) }) { Text("Dismiss") }
         }
     }
+    if (task != null && commitmentOpen) AlertDialog(
+        onDismissRequest = { commitmentOpen = false },
+        title = { Text("Commitment category") },
+        text = {
+            Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                CommitmentKind.entries.forEach { kind ->
+                    TextButton(onClick = { model.markCommitment(task.id, kind); commitmentOpen = false }) {
+                        Text(kind.label)
+                    }
+                }
+                if (task.commitment != null) TextButton(onClick = {
+                    model.markCommitment(task.id, null)
+                    commitmentOpen = false
+                }) { Text("Remove commitment category") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { commitmentOpen = false }) { Text("Cancel") } }
+    )
 }
 
 @Composable
