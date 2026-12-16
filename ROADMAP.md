@@ -1,5 +1,16 @@
 # LifeOS implementation plan
 
+## V2 development checklist
+
+- [x] **A — Baseline.** Rerun the MVP APK, JVM and isolated emulator tests, including the SQLCipher upgrade fixture. Tag the verified commit. Review lint, replayability and public repository contents.
+- [ ] **B — Personal intelligence.** Add explicitly approved AI providers with encrypted credentials, local-first retrieval, streaming and cancellation. Persist conversations with tested non-destructive migrations. Extend search filters, related memories, commitment evidence, date parsing and supported languages. Verify provider errors and unavailable services with controlled fixtures.
+- [ ] **C — Daily productivity.** Add document, barcode and audio capture, a date-based planner, deterministic priority ranking, bounded user-controlled automations and real home-screen widgets. Verify permissions and background limits.
+- [ ] **D — Privacy.** Encrypt original attachments and migrate existing data safely. Add portable encrypted backups, validated restore and consent records. Test corrupted files, failed migrations and interrupted writes.
+- [ ] **E — Windows.** Build a separate Windows companion with mutual device authentication, revocation, encrypted file/link transfers, user-initiated clipboard sharing and optional authenticated Ollama access. Verify transfers, traversal protection and interrupted connections with fixtures.
+- [ ] **F — Release verification.** Exercise all main journeys offline, check accessibility and adaptive layouts, record physical-device requirements and generate installable artifacts. Publish only verified milestones.
+
+## MVP checkpoints
+
 Each phase ends with an APK build, relevant tests, workflow checks and a record of any limits.
 
 ## Phase 1 — Foundation
