@@ -82,3 +82,11 @@ val ReminderMigration = object : Migration(2, 3) {
         )""")
     }
 }
+
+val LocationRuleMigration = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE automation_rules ADD COLUMN locationSpec TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE automation_rules ADD COLUMN schedule TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE automation_rules ADD COLUMN batteryThreshold INTEGER NOT NULL DEFAULT 0")
+    }
+}

@@ -16,11 +16,12 @@ android {
         applicationId = "app.lifeos"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    bundle { language { enableSplit = false } }
     sourceSets.getByName("androidTest").assets.srcDir("schemas")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -49,6 +50,9 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("com.google.mlkit:genai-embedding:1.0.0-alpha2")
+    implementation("com.google.mlkit:genai-speech-recognition:1.0.0-beta1")
+    implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")

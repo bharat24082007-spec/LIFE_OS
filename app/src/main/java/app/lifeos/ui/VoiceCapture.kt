@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -45,6 +47,7 @@ private class Recording(
 @Composable
 fun VoiceCapture(model: LifeViewModel, close: () -> Unit) {
     val context = LocalContext.current
+    val strings = uiResources()
     var recording by remember { mutableStateOf<Recording?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var asked by remember { mutableStateOf(false) }
@@ -52,12 +55,12 @@ fun VoiceCapture(model: LifeViewModel, close: () -> Unit) {
         val active = recording ?: return
         recording = null
         if (active.finish(keep)) model.importVoice(active.key)
-        else if (keep) error = "Recording was too short. Try again."
+        else if (keep) error = strings.getString(R.string.status_recording_was_too_short_try_again)
     }
     fun start() {
         if (recording != null) return
         val (key, file) = try { model.prepareVoice() }
-        catch (_: Exception) { error = "Recording storage is unavailable."; return }
+        catch (_: Exception) { error = strings.getString(R.string.status_recording_storage_is_unavailable); return }
         try {
             val recorder = createRecorder(context)
             try {
@@ -84,11 +87,11 @@ fun VoiceCapture(model: LifeViewModel, close: () -> Unit) {
             }
         } catch (_: Exception) {
             file.delete()
-            error = "Couldn’t start recording. Check microphone access."
+            error = strings.getString(R.string.status_couldn_t_start_recording_check_microphone_access)
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) start() else error = "Microphone permission is off."
+        if (granted) start() else error = strings.getString(R.string.status_microphone_permission_is_off)
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (recording != null) { finish(false); close() }
@@ -98,11 +101,11 @@ fun VoiceCapture(model: LifeViewModel, close: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = { finish(false); close() },
-        title = { Text("Voice note") },
+        title = { Text(uiText(R.string.ui_voice_note)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (recording == null) "Record up to 10 minutes. Your audio is saved on this device."
-                     else "Recording your voice note…")
+                Text(if (recording == null) uiText(R.string.ui_record_up_to_10_minutes_your_audio_is_saved_on_this_device)
+                     else uiText(R.string.ui_recording_your_voice_note))
                 error?.let { Text(it) }
             }
         },
@@ -117,9 +120,9 @@ fun VoiceCapture(model: LifeViewModel, close: () -> Unit) {
                     asked = true
                     permission.launch(Manifest.permission.RECORD_AUDIO)
                 }
-            }) { Text(if (recording != null) "Save recording" else if (asked) "Try recording" else "Start recording") }
+            }) { Text(if (recording != null) uiText(R.string.ui_save_recording) else if (asked) uiText(R.string.ui_try_recording) else uiText(R.string.ui_start_recording)) }
         },
-        dismissButton = { TextButton(onClick = { finish(false); close() }) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = { finish(false); close() }) { Text(uiText(R.string.ui_cancel)) } }
     )
 }
 

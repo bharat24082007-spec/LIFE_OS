@@ -34,7 +34,7 @@ object Planning {
     }
 }
 
-private val Context.focusPrefs by preferencesDataStore("focus")
+internal val Context.focusPrefs by preferencesDataStore("focus")
 
 @Singleton
 class FocusStore @Inject constructor(

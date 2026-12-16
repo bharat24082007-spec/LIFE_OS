@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -75,7 +76,7 @@ data class ImportReport(val added: Int, val duplicates: Int, val rejected: Int)
 
 @Singleton
 class ImportManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val repository: LifeRepository,
     private val clock: Clock,
     val vault: AttachmentVault
@@ -303,7 +304,7 @@ object LocalTextRecognition {
                     }
                     val bitmap = pdf.openPage(index).use { page ->
                         val scale = 1650f / maxOf(page.width, page.height)
-                        Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1),
+                        createBitmap((page.width * scale).toInt().coerceAtLeast(1),
                             (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).apply {
                             eraseColor(Color.WHITE)
                             page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)

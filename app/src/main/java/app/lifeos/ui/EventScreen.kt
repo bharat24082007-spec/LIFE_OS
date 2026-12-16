@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,17 +33,18 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 @Composable
-fun EventScreen(id: Long?, source: Long?, model: LifeViewModel, back: () -> Unit, openSource: (Long) -> Unit) {
+fun EventScreen(id: Long?, source: Long?, model: LifeViewModel, back: () -> Unit, openSource: (Long) -> Unit,
+    proposedTitle: String = "") {
     if (id == null) {
         val original = if (source == null) null else {
             val capture by remember(source) { model.capture(source) }.collectAsStateWithLifecycle(null)
             capture?.title
         }
-        EventEditor(null, source, original.orEmpty(), model, back, openSource)
+        EventEditor(null, source, original ?: proposedTitle, model, back, openSource)
     } else {
         val event by remember(id) { model.event(id) }.collectAsStateWithLifecycle(null)
         val saved = event
-        if (saved == null) EmptyPanel("Event unavailable", "This event may have been removed.")
+        if (saved == null) EmptyPanel(uiText(R.string.ui_event_unavailable), uiText(R.string.ui_this_event_may_have_been_removed))
         else EventEditor(saved, saved.sourceId, saved.title, model, back, openSource)
     }
 }
@@ -59,12 +62,12 @@ private fun EventEditor(event: LifeEvent?, source: Long?, original: String, mode
     val draft = runCatching { eventDraft(title, start, end, notes) }.getOrNull()
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PageTitle(if (event == null) "New event" else "Event details", "Enter dates and times in your current time zone.")
-        OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text("Event title") })
-        OutlinedTextField(start, { start = it.take(16) }, Modifier.fillMaxWidth(), label = { Text("Starts · YYYY-MM-DD HH:MM") })
-        OutlinedTextField(end, { end = it.take(16) }, Modifier.fillMaxWidth(), label = { Text("Ends · YYYY-MM-DD HH:MM") })
-        OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text("Notes") })
-        if (draft == null && title.isNotBlank()) Text("Enter valid times with an end after the start.")
+        PageTitle(if (event == null) uiText(R.string.ui_new_event) else uiText(R.string.ui_event_details), uiText(R.string.ui_enter_dates_and_times_in_your_current_time_zone))
+        OutlinedTextField(title, { title = it.take(120) }, Modifier.fillMaxWidth(), label = { Text(uiText(R.string.ui_event_title)) })
+        OutlinedTextField(start, { start = it.take(16) }, Modifier.fillMaxWidth(), label = { Text(uiText(R.string.ui_starts_yyyy_mm_dd_hh_mm)) })
+        OutlinedTextField(end, { end = it.take(16) }, Modifier.fillMaxWidth(), label = { Text(uiText(R.string.ui_ends_yyyy_mm_dd_hh_mm)) })
+        OutlinedTextField(notes, { notes = it.take(2000) }, Modifier.fillMaxWidth(), label = { Text(uiText(R.string.ui_notes)) })
+        if (draft == null && title.isNotBlank()) Text(uiText(R.string.ui_enter_valid_times_with_an_end_after_the_start))
         Button(enabled = draft != null, onClick = {
             val candidate = checkNotNull(draft)
             model.checkEvent(event?.id, candidate) { collisions ->
@@ -74,27 +77,27 @@ private fun EventEditor(event: LifeEvent?, source: Long?, original: String, mode
                     review = candidate
                 }
             }
-        }) { Text("Save event") }
-        if (source != null) TextButton(onClick = { openSource(source) }) { Text("Open original capture") }
-        if (event != null) TextButton(onClick = { remove = true }) { Text("Delete event") }
+        }) { Text(uiText(R.string.ui_save_event)) }
+        if (source != null) TextButton(onClick = { openSource(source) }) { Text(uiText(R.string.ui_open_original_capture)) }
+        if (event != null) TextButton(onClick = { remove = true }) { Text(uiText(R.string.ui_delete_event)) }
     }
     review?.let { candidate ->
         AlertDialog(
             onDismissRequest = { review = null },
-            title = { Text("Overlapping events") },
+            title = { Text(uiText(R.string.ui_overlapping_events)) },
             text = { Text(overlap.take(5).joinToString("\n") { "${it.title} · ${eventTime(it.start)}" }) },
             confirmButton = { TextButton(onClick = {
                 model.saveEvent(event?.id, candidate, source, back)
                 review = null
-            }) { Text("Save anyway") } },
-            dismissButton = { TextButton(onClick = { review = null }) { Text("Keep editing") } }
+            }) { Text(uiText(R.string.ui_save_anyway)) } },
+            dismissButton = { TextButton(onClick = { review = null }) { Text(uiText(R.string.ui_keep_editing)) } }
         )
     }
     if (remove && event != null) AlertDialog(
         onDismissRequest = { remove = false },
-        title = { Text("Delete this event?") },
-        confirmButton = { TextButton(onClick = { model.deleteEvent(event.id, back); remove = false }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { remove = false }) { Text("Cancel") } }
+        title = { Text(uiText(R.string.ui_delete_this_event)) },
+        confirmButton = { TextButton(onClick = { model.deleteEvent(event.id, back); remove = false }) { Text(uiText(R.string.ui_delete)) } },
+        dismissButton = { TextButton(onClick = { remove = false }) { Text(uiText(R.string.ui_cancel)) } }
     )
 }
 

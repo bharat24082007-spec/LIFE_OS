@@ -37,7 +37,7 @@ private val Json = "application/json".toMediaType()
 private val Binary = "application/octet-stream".toMediaType()
 
 data class BridgeProfile(val url: String, val pin: String, internal val token: String)
-data class BridgeStatus(val name: String, val battery: Int?, val charging: Boolean?, val available: Long, val ollama: Boolean)
+data class BridgeStatus(val name: String, val battery: Int?, val charging: Boolean?, val available: Long, val ollama: Boolean, val connectedAt: Long?)
 data class BridgeItem(val id: String, val kind: String, val value: String, val checksum: String, val size: Long)
 
 @Singleton
@@ -79,7 +79,8 @@ class BridgeClient @Inject constructor(
         val json = JSONObject(request(profile, "status").decodeToString())
         return BridgeStatus(json.getString("name").take(120), json.optInt("battery", -1).takeIf { it in 0..100 },
             json.optBoolean("charging").takeUnless { json.isNull("charging") },
-            json.getLong("available"), json.optBoolean("ollama"))
+            json.getLong("available"), json.optBoolean("ollama"),
+            json.optLong("connectedAt").takeIf { it in 1..253_402_300_799L }?.times(1000))
     }
 
     suspend fun items(profile: BridgeProfile): List<BridgeItem> {
@@ -168,6 +169,8 @@ class BridgeClient @Inject constructor(
         }
 }
 
+// Pairing authenticates an exact leaf certificate fingerprint inside a user-reviewed payload.
+@android.annotation.SuppressLint("CustomX509TrustManager")
 internal fun pinnedBridgeHttp(pin: String): OkHttpClient {
     val expected = validPin(pin)
     val trust = object : X509TrustManager {

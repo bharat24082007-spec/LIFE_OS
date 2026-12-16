@@ -1,19 +1,15 @@
-# Feature verification
+# LifeOS features
 
-| Feature | Status |
+See [FEATURE_AUDIT.md](FEATURE_AUDIT.md) for coverage against the original specifications, [TEST_REPORT.md](TEST_REPORT.md) for regression results, and [MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md) for pending physical checks.
+
+| Feature | What ships in V2.1 |
 | --- | --- |
-| MVP capture, OCR, search, tasks, reminder posting, notification opt-in, export and deletion | Implemented and automatically verified on the Android emulator |
-| Offline LifeAI and persistent conversation history | Implemented and automatically verified with local data and migration fixtures |
-| OpenAI, Gemini, compatible endpoints and Ollama | Implemented. Protocol parsing and HTTPS validation passed fixtures. Live connections require credentials or user-configured hardware |
-| Biometric lock and background alarm timing | Implemented. Physical-device verification is pending |
-| Hindi and Telugu screenshot OCR | Implemented and automatically verified with rendered synthetic text |
-| Commitment classification and relative dates | Implemented and automatically verified with representative English, Hindi and Telugu fixtures |
-| Filtered memory and related-capture recommendations | Implemented. Unit fixtures cover fuzzy title matching and contrasting deadlines |
-| AutoLife rules and execution history | Implemented and automatically verified for capture rules and duplicate suppression |
-| Planner, focus timer and launcher widgets | Implemented. Widget pinning and appearance need launcher checks |
-| Encrypted originals and portable capture/task backups | Implemented and automatically verified with migration, restore and tamper fixtures |
-| Windows Bridge and guarded Ollama proxy | Implemented. TLS, replay, revoke and file transfer fixtures passed. Live Ollama requires a local server and model |
-| Events, conflict review, camera, barcodes, PDF text and voice recording | Implemented. Camera and real microphone input require physical-device verification |
-| Gemini Nano | Implemented behind a device availability check. Actual model generation requires compatible hardware |
-| English, Hindi and Telugu navigation and dashboard labels | Implemented with independent app language selection |
-| Semantic embeddings and translation of all screens | Open in the V2 roadmap |
+| Capture and OCR | Notes, links, Sharesheet, camera, bulk photos, PDFs, voice, QR/barcodes and offline Latin/Hindi/Telugu OCR. |
+| Search | SQLite FTS, regional text and fuzzy title matching, cross-language concepts, optional local EmbeddingGemma capture ranking, date/type/category/source/tag filters. |
+| Resurfacing | Today surfaces saved sources for deadlines, unfinished commitments and upcoming events. Turn it off in Settings. |
+| LifeAI | Source citations, durable conversations, offline rules, configurable Gemini/OpenAI/compatible/Ollama, Windows Ollama and guarded Gemini Nano. Remote requests and task, note and event drafts require review. |
+| Planning | Due-date groups, priority, events and overlap warnings, reminders and snooze, DayBrief and focus timer. |
+| AutoLife | Supported capture, notification, task, periodic, battery/charging and geofence triggers with optional weekday/time conditions. Rules produce suggested tasks or execution history. |
+| Windows Bridge | Authenticated TLS pairing, file and link exchange, clipboard in both directions, device status and optional Ollama. |
+| Interface | English, Hindi and Telugu selection independent of system locale and OCR language. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for remaining English strings and platform surfaces. |
+| Backup and privacy | Encrypted originals and portable backup for core records, joins, history, rules and selected preferences. Reminders and preference import require a separate choice on preview. |

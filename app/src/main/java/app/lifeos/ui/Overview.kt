@@ -62,6 +62,8 @@ internal val OpenStates = setOf(TaskState.PENDING, TaskState.IN_PROGRESS)
 fun TodayScreen(
     captures: Load<List<CapturedItem>>,
     tasks: Load<List<Task>>,
+    events: List<app.lifeos.planning.LifeEvent>,
+    resurface: Boolean,
     openCapture: (Long) -> Unit,
     openTask: (Long) -> Unit,
     actions: () -> Unit,
@@ -82,6 +84,14 @@ fun TodayScreen(
     val upcoming = openTasks.filter { it.dueDay?.let { date -> date > day } == true }
     val recent = (captures as? Load.Data)?.value.orEmpty().filter { it.deletedAt == null && !it.archived }
 
+    val sourceIds = if (resurface) {
+        val now = time.toInstant().toEpochMilli()
+        val until = time.plusDays(7).toInstant().toEpochMilli()
+        (openTasks.filter { task -> task.commitment != null || task.dueDay?.let { it <= day + 7 } == true }
+            .mapNotNull { it.sourceId } + events.filter { it.end > now && it.start <= until }.mapNotNull { it.sourceId }).toSet()
+    } else emptySet()
+    val resurfaced = recent.filter { it.id in sourceIds }.take(3)
+
     LazyColumn(
         contentPadding = ScreenPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -95,44 +105,50 @@ fun TodayScreen(
         }
         item {
             val summary = when {
-                tasks is Load.Error -> "Your task list is unavailable."
-                tasks !is Load.Data -> "Loading your tasks…"
-                due.isEmpty() && upcoming.isEmpty() -> "Nothing on your schedule today."
-                due.isEmpty() -> "You’re clear for today. ${upcoming.size} upcoming."
-                due.size == 1 -> "One task needs your attention."
-                else -> "${due.size} tasks need your attention."
+                tasks is Load.Error -> uiText(R.string.ui_your_task_list_is_unavailable)
+                tasks !is Load.Data -> uiText(R.string.ui_loading_your_tasks)
+                due.isEmpty() && upcoming.isEmpty() -> uiText(R.string.ui_nothing_on_your_schedule_today)
+                due.isEmpty() -> uiText(R.string.ui_n_upcoming, upcoming.size)
+                due.size == 1 -> uiText(R.string.ui_one_task_needs_your_attention)
+                else -> uiResources().getQuantityString(R.plurals.ui_n_tasks_need_attention, due.size, due.size)
             }
             BriefingCard(summary, briefing)
         }
-        item { SectionHeading(uiText(R.string.today_deadlines_label), "Plan", planner) }
+        item { SectionHeading(uiText(R.string.today_deadlines_label), uiText(R.string.ui_plan), planner) }
         when (tasks) {
             Load.Loading -> item { LoadingPanel() }
-            Load.Error -> item { EmptyPanel("Tasks couldn’t load", "Reopen LifeOS to try again.") }
+            Load.Error -> item { EmptyPanel(uiText(R.string.ui_tasks_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
             is Load.Data -> if (due.isEmpty()) {
-                item { EmptyPanel("You’re caught up", "Tasks with a due date will appear here.") }
+                item { EmptyPanel(uiText(R.string.ui_you_re_caught_up), uiText(R.string.ui_tasks_with_a_due_date_will_appear_here)) }
             } else items(due.take(3), key = { "due:${it.id}" }) { task ->
                 TaskRow(task, { openTask(task.id) }, { complete(task.id) })
             }
         }
         if (upcoming.isNotEmpty()) {
-            item { SectionHeading("Upcoming deadlines") }
+            item { SectionHeading(uiText(R.string.ui_upcoming_deadlines)) }
             items(upcoming.take(3), key = { "future:${it.id}" }) { task ->
                 TaskRow(task, { openTask(task.id) }, { complete(task.id) })
             }
         }
         val suggestions = (tasks as? Load.Data)?.value.orEmpty().filter { it.state == TaskState.SUGGESTED }
         if (suggestions.isNotEmpty()) {
-            item { SectionHeading("Suggested actions") }
+            item { SectionHeading(uiText(R.string.ui_suggested_actions)) }
             items(suggestions.take(3), key = { "suggestion:${it.id}" }) { task ->
                 TaskRow(task, { openTask(task.id) })
+            }
+        }
+        if (resurfaced.isNotEmpty()) {
+            item { SectionHeading(uiText(R.string.ui_memories_to_revisit)) }
+            items(resurfaced, key = { "resurfaced:${it.id}" }) { item ->
+                CaptureRow(item, { openCapture(item.id) })
             }
         }
         item { SectionHeading(uiText(R.string.recent_captures_label), uiText(R.string.nav_inbox), inbox) }
         when (captures) {
             Load.Loading -> item { LoadingPanel() }
-            Load.Error -> item { EmptyPanel("Captures couldn’t load", "Reopen LifeOS to try again.") }
+            Load.Error -> item { EmptyPanel(uiText(R.string.ui_captures_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
             is Load.Data -> if (recent.isEmpty()) {
-                item { EmptyPanel("Your inbox is clear", "Capture a note to start building your memory.") }
+                item { EmptyPanel(uiText(R.string.ui_your_inbox_is_clear), uiText(R.string.ui_capture_a_note_to_start_building_your_memory)) }
             } else items(recent.take(3), key = { "capture:${it.id}" }) { item ->
                 CaptureRow(item, { openCapture(item.id) })
             }
@@ -163,7 +179,7 @@ private fun BriefingCard(summary: String, openTasks: () -> Unit) {
             }
             Column(Modifier.padding(start = 20.dp, end = 88.dp, top = 18.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("Day at a glance", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(uiText(R.string.ui_day_at_a_glance), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(summary, style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = openTasks, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(uiText(R.string.open_brief_label))
@@ -206,12 +222,12 @@ internal fun CaptureRow(item: CapturedItem, onClick: () -> Unit) {
     RecordCard(
         title = item.title,
         modifier = Modifier.testTag("capture-item-${item.id}"),
-        metadata = listOf(item.kind.label, item.category.label, displayInstant(item.createdAt))
-            .joinToString(" · ") + if (item.stage != ProcessingStage.READY) " · ${item.stage.label}" else "",
+        metadata = listOf(uiLabel(item.kind.label), uiLabel(item.category.label), displayInstant(item.createdAt))
+            .joinToString(" · ") + if (item.stage != ProcessingStage.READY) " · " + uiLabel(item.stage.label) else "",
         preview = item.extracted.ifBlank { item.body },
         icon = { Icon(Icons.AutoMirrored.Outlined.List, null, modifier = Modifier.size(20.dp)) },
         trailing = {
-            if (item.favorite) Icon(Icons.Outlined.Favorite, "Favorite", tint = MaterialTheme.colorScheme.primary)
+            if (item.favorite) Icon(Icons.Outlined.Favorite, uiText(R.string.ui_favorite), tint = MaterialTheme.colorScheme.primary)
         },
         onClick = onClick
     )

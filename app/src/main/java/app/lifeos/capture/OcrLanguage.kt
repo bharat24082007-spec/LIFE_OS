@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 enum class OcrLanguage(val label: String) { LATIN("English · Latin"), HINDI("हिन्दी · Hindi"), TELUGU("తెలుగు · Telugu") }
 
-private val Context.ocrPrefs by preferencesDataStore("ocr_language")
+internal val Context.ocrPrefs by preferencesDataStore("ocr_language")
 
 @Singleton
 class OcrSettings @Inject constructor(@param:ApplicationContext private val context: Context) {

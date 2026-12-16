@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -53,18 +55,18 @@ fun NotificationsScreen(
         .filter { it.kind == CaptureKind.NOTIFICATION && it.deletedAt == null && !it.archived }
     val visible = entries.filter { !importantOnly || NotificationPolicy.important(it.title + "\n" + it.body) }
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("NotifyIQ", "Keep notifications from apps you select.") }
+        item { PageTitle("NotifyIQ", uiText(R.string.ui_keep_notifications_from_apps_you_select)) }
         item {
-            EmptyPanel(if (granted) "Notification access enabled" else "Notification access off",
-                "LifeOS reads new notifications from your allowlist. Sensitive and hidden notifications are filtered before saving.")
+            EmptyPanel(if (granted) uiText(R.string.ui_notification_access_enabled) else uiText(R.string.ui_notification_access_off),
+                uiText(R.string.ui_lifeos_reads_new_notifications_from_your_allowlist_sensitive_and))
         }
         item {
             Button(onClick = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) {
-                Text(if (granted) "Manage Android access" else "Enable notification access")
+                Text(if (granted) uiText(R.string.ui_manage_android_access) else uiText(R.string.ui_enable_notification_access))
             }
         }
         item {
-            TextButton(onClick = { manage = !manage }) { Text(if (manage) "Close allowlist" else "Manage app allowlist") }
+            TextButton(onClick = { manage = !manage }) { Text(if (manage) uiText(R.string.ui_close_allowlist) else uiText(R.string.ui_manage_app_allowlist)) }
         }
         if (manage) {
             val configured = (apps + selected.filter { pkg -> apps.none { it.first == pkg } }.map { it to it })
@@ -79,14 +81,14 @@ fun NotificationsScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Important only", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(uiText(R.string.ui_important_only), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 Switch(importantOnly, { importantOnly = it })
             }
         }
         if (captures is Load.Loading) item { LoadingPanel() }
-        if (captures is Load.Error) item { EmptyPanel("History couldn’t load", "Reopen LifeOS to try again.") }
+        if (captures is Load.Error) item { EmptyPanel(uiText(R.string.ui_history_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
         if (visible.isEmpty() && captures is Load.Data) item {
-            EmptyPanel("No notifications here", "New eligible notifications will appear here after access is enabled.")
+            EmptyPanel(uiText(R.string.ui_no_notifications_here), uiText(R.string.ui_new_eligible_notifications_will_appear_here_after_access_is_enabl))
         }
         visible.groupBy { it.origin }.forEach { (pkg, group) ->
             item(key = "source:$pkg") { SectionHeading(apps.firstOrNull { it.first == pkg }?.second ?: pkg) }

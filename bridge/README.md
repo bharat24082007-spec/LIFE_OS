@@ -1,4 +1,6 @@
-# LifeOS Bridge for Windows
+# LifeOS Bridge
+
+The V2.1 companion uses the same protocol as V2. Its packaged Windows executable is `bridge/dist/LifeOSBridge.exe`. Android displays the current pairing timestamp where available. Persistent connection history and restart-persistent pairing remain open.
 
 Bridge connects LifeOS Android to a Windows PC on a trusted local network for files, links, clipboard text, device status, and optional Ollama chat.
 

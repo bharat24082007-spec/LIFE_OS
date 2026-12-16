@@ -1,5 +1,6 @@
 package app.lifeos.ai
 
+import app.lifeos.R
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
 import java.io.IOException
@@ -8,11 +9,11 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
-enum class NanoStatus(val label: String) {
-    AVAILABLE("Gemini Nano is available on this device."),
-    DOWNLOADABLE("Gemini Nano is supported. Download the model to use it."),
-    DOWNLOADING("Android is downloading Gemini Nano."),
-    UNAVAILABLE("Gemini Nano is unavailable here. Offline rules are available.")
+enum class NanoStatus(val resource: Int) {
+    AVAILABLE(R.string.ai_nano_available),
+    DOWNLOADABLE(R.string.ai_nano_downloadable),
+    DOWNLOADING(R.string.ai_nano_downloading),
+    UNAVAILABLE(R.string.ai_nano_unavailable)
 }
 
 @Singleton

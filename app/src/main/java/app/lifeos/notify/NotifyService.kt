@@ -25,11 +25,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private val Context.notificationPreferences by preferencesDataStore("notifications")
+internal val Context.notificationPreferences by preferencesDataStore("notifications")
 private val packages = stringSetPreferencesKey("allowed_packages")
 
 @Singleton
-class NotificationSettings @Inject constructor(@ApplicationContext private val context: Context) {
+class NotificationSettings @Inject constructor(@param:ApplicationContext private val context: Context) {
     val allowed = context.notificationPreferences.data.map { it[packages].orEmpty() }
     suspend fun set(packageName: String, enabled: Boolean) {
         context.notificationPreferences.edit {

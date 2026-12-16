@@ -10,10 +10,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import androidx.room.withTransaction
 import app.lifeos.MainActivity
+import app.lifeos.R
+import app.lifeos.ui.savedUiResources
 import app.lifeos.data.LifeDatabase
 import app.lifeos.data.Reminder
 import app.lifeos.data.TaskState
@@ -41,7 +43,7 @@ private val active = setOf(TaskState.PENDING, TaskState.IN_PROGRESS)
 
 @Singleton
 class ReminderScheduler @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val db: LifeDatabase
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -104,22 +106,23 @@ class ReminderScheduler @Inject constructor(
             val updated = reminder.copy(nextAt = next, lastFired = expected, snoozeAt = null)
             db.reminders().save(updated)
             if (permissionGranted()) {
-                notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Task reminders", NotificationManager.IMPORTANCE_DEFAULT))
+                val strings = savedUiResources(context)
+                notifications.createNotificationChannel(NotificationChannel(CHANNEL, strings.getString(R.string.ui_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT))
                 val openTask = PendingIntent.getActivity(
                     context, 0, Intent(context, MainActivity::class.java)
-                        .setData(Uri.parse("lifeos://reminder/$id")),
+                        .setData("lifeos://reminder/$id".toUri()),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
                 val message = Notification.Builder(context, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                    .setContentTitle("LifeOS task reminder")
+                    .setContentTitle(strings.getString(R.string.ui_reminder_channel))
                     .setContentText(task.title)
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
                     .setShowWhen(true)
                     .setAutoCancel(true)
                     .setContentIntent(openTask)
                     .addAction(Notification.Action.Builder(
-                        null, "Snooze 10 min", intent(id, SNOOZE, expected)
+                        null, strings.getString(R.string.ui_snooze), intent(id, SNOOZE, expected)
                     ).build())
                     .build()
                 notifications.notify(id.toString(), 1, message)
@@ -130,7 +133,7 @@ class ReminderScheduler @Inject constructor(
 
     private fun intent(id: Long, action: String, expected: Long): PendingIntent = PendingIntent.getBroadcast(
         context, 0, Intent(context, ReminderReceiver::class.java).setAction(action)
-            .setData(Uri.parse("lifeos://alarm/$id")).putExtra(TASK_ID, id).putExtra(TIME, expected),
+            .setData("lifeos://alarm/$id".toUri()).putExtra(TASK_ID, id).putExtra(TIME, expected),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 }
@@ -171,6 +174,14 @@ class ReminderReceiver : BroadcastReceiver() {
                     Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> {
                         scheduler.refreshAll()
                         entry.dayBrief().refresh()
+                        if (intent.action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
+                            val local = app.lifeos.automation.LocationRules(context)
+                            if (local.allowed()) {
+                                val engine = EntryPointAccessors.fromApplication(context,
+                                    app.lifeos.automation.AutomationEntry::class.java).engine()
+                                engine.reregisterLocation(local)
+                            }
+                        }
                     }
                 }
             } finally {

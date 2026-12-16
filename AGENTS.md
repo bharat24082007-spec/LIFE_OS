@@ -1,5 +1,9 @@
 # LifeOS development conventions
 
+## Feature freeze
+
+After tagging `v2.1-feature-freeze`, pause feature development pending completion of the manual checklist. Record device, OS, result and reproducible defects in the project’s verification documents.
+
 ## GitHub delivery
 
 - Publish every verified development milestone to [bharat24082007-spec/LIFE_OS](https://github.com/bharat24082007-spec/LIFE_OS). Use GitHub CLI authentication for the repository owner account. Preserve the active account for other repositories.
@@ -13,4 +17,3 @@
 - Export Room schemas and supply explicit paths between released schemas. Preserve source links during task conversion and define what happens on deletion. Keep multi-record mutations transactional.
 - Introduce permissions only when their feature ships. Do not log content or credentials. Prefer bounded local work with explicit failure states.
 - Run the Gradle wrapper, JVM tests and Android tests on an available device after each phase. Record actual outcomes and limitations in ROADMAP.md.
-

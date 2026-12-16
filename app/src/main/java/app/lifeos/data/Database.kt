@@ -101,6 +101,9 @@ interface CaptureDao {
     @Query("SELECT * FROM captures ORDER BY createdAt DESC, id DESC")
     fun observeAll(): Flow<List<CapturedItem>>
 
+    @Query("SELECT * FROM captures WHERE deletedAt IS NULL ORDER BY createdAt DESC, id DESC LIMIT 500")
+    fun semanticCandidates(): Flow<List<CapturedItem>>
+
     @Query("SELECT * FROM captures WHERE id = :id")
     fun observe(id: Long): Flow<CapturedItem?>
 
@@ -154,6 +157,9 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE state IN ('PENDING','IN_PROGRESS') AND dueDay BETWEEN :first AND :last ORDER BY dueDay LIMIT 100")
     suspend fun dueSoon(first: Long, last: Long): List<Task>
+
+    @Query("SELECT * FROM tasks WHERE state != 'DISMISSED' ORDER BY createdAt DESC, id DESC LIMIT 500")
+    fun semanticCandidates(): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observe(id: Long): Flow<Task?>
@@ -228,6 +234,9 @@ data class MemoryLink(val leftId: Long, val rightId: Long)
 
 @Dao
 interface MemoryLinkDao {
+    @Query("SELECT * FROM memory_links ORDER BY leftId, rightId")
+    suspend fun all(): List<MemoryLink>
+
     @Query("SELECT * FROM memory_links WHERE leftId = :id OR rightId = :id")
     fun observe(id: Long): Flow<List<MemoryLink>>
 
@@ -239,7 +248,7 @@ interface MemoryLinkDao {
 }
 
 @Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class,
-    AiConversation::class, AiTurn::class, MemoryLink::class, AutomationRule::class, AutomationRun::class, LifeEvent::class], version = 7, exportSchema = true)
+    AiConversation::class, AiTurn::class, MemoryLink::class, AutomationRule::class, AutomationRun::class, LifeEvent::class], version = 8, exportSchema = true)
 abstract class LifeDatabase : RoomDatabase() {
     abstract fun captures(): CaptureDao
     abstract fun tasks(): TaskDao

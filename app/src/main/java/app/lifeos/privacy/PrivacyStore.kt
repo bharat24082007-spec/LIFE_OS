@@ -107,74 +107,101 @@ class PrivacyStore @Inject constructor(
         output.use { exportTo(it, includeAttachments = true) }
     }
 
-    suspend fun exportTo(output: java.io.OutputStream, includeAttachments: Boolean) {
-        val snapshot = db.withTransaction {
-            Triple(db.captures().observeAll().first(), db.tasks().observeAll().first(), db.reminders().all())
-        }
-        val (captures, tasks, schedules) = snapshot
-        val events = db.events().observe().first()
-        val records = JSONObject().apply {
-            put("formatVersion", 1)
-            put("exportedAt", clock.instant().toString())
-            put("captures", JSONArray(captures.map { capture ->
-                JSONObject().apply {
-                    put("id", capture.id)
-                    put("title", capture.title)
-                    put("body", capture.body)
-                    put("extracted", capture.extracted)
-                    put("createdAt", capture.createdAt)
-                    put("updatedAt", capture.updatedAt)
-                    put("source", capture.origin)
-                    put("kind", capture.kind.name)
-                    put("category", capture.category.name)
-                    put("tags", capture.tags)
-                    put("favorite", capture.favorite)
-                    put("archived", capture.archived)
-                    put("deletedAt", capture.deletedAt ?: JSONObject.NULL)
-                    put("mime", capture.mime ?: JSONObject.NULL)
-                    put("attachment", capture.attachment?.takeIf { includeAttachments }?.let { "attachments/$it" } ?: JSONObject.NULL)
-                    put("fingerprint", capture.fingerprint?.takeUnless { !includeAttachments && it.startsWith("file:") } ?: JSONObject.NULL)
-                }
-            }))
-            put("tasks", JSONArray(tasks.map { task ->
-                JSONObject().apply {
-                    put("id", task.id)
-                    put("title", task.title)
-                    put("details", task.details)
-                    put("sourceId", task.sourceId ?: JSONObject.NULL)
-                    put("state", task.state.name)
-                    put("createdAt", task.createdAt)
-                    put("dueEpochDay", task.dueDay ?: JSONObject.NULL)
-                    put("completedAt", task.completedAt ?: JSONObject.NULL)
-                    put("priority", task.priority.name)
-                    put("commitment", task.commitment?.name ?: JSONObject.NULL)
-                }
-            }))
-            put("events", JSONArray(events.map { event ->
-                JSONObject().put("id", event.id).put("title", event.title).put("start", event.start).put("end", event.end)
-                    .put("notes", event.notes).put("createdAt", event.createdAt).put("sourceId", event.sourceId ?: JSONObject.NULL)
-            }))
-            put("reminders", JSONArray(schedules.map { reminder ->
-                JSONObject().apply {
-                    put("taskId", reminder.taskId)
-                    put("nextDelivery", reminder.nextDelivery ?: JSONObject.NULL)
-                    put("repeatDays", reminder.everyDays)
-                }
-            }))
-        }
-        ZipOutputStream(output.buffered()).use { zip ->
-            zip.putNextEntry(ZipEntry("lifeos.json"))
-            zip.write(records.toString(2).encodeToByteArray())
-            zip.closeEntry()
-            captures.mapNotNull { it.attachment }.distinct().filter { includeAttachments }.forEach { key ->
-                val bytes = files.vault.read(key)
-                try {
-                    zip.putNextEntry(ZipEntry("attachments/$key"))
-                    zip.write(bytes)
-                    zip.closeEntry()
-                } finally { bytes.fill(0) }
+    suspend fun exportTo(output: java.io.OutputStream, includeAttachments: Boolean, portable: Boolean = false) {
+        val (captures, records) = db.withTransaction {
+            val captures = db.captures().observeAll().first()
+            val tasks = db.tasks().observeAll().first()
+            val schedules = db.reminders().all()
+            val events = db.events().observe().first()
+            val records = JSONObject().apply {
+                put("formatVersion", if (portable) 2 else 1)
+                put("exportedAt", clock.instant().toString())
+                put("captures", JSONArray(captures.map { capture ->
+                    JSONObject().apply {
+                        put("id", capture.id)
+                        put("title", capture.title)
+                        put("body", capture.body)
+                        put("extracted", capture.extracted)
+                        put("createdAt", capture.createdAt)
+                        put("updatedAt", capture.updatedAt)
+                        put("source", capture.origin)
+                        put("kind", capture.kind.name)
+                        put("category", capture.category.name)
+                        put("tags", capture.tags)
+                        if (portable) put("stage", capture.stage.name)
+                        put("favorite", capture.favorite)
+                        put("archived", capture.archived)
+                        put("deletedAt", capture.deletedAt ?: JSONObject.NULL)
+                        put("mime", capture.mime ?: JSONObject.NULL)
+                        put("attachment", capture.attachment?.takeIf { includeAttachments }?.let { "attachments/$it" } ?: JSONObject.NULL)
+                        put("fingerprint", capture.fingerprint?.takeUnless { !includeAttachments && it.startsWith("file:") } ?: JSONObject.NULL)
+                    }
+                }))
+                put("tasks", JSONArray(tasks.map { task ->
+                    JSONObject().apply {
+                        put("id", task.id)
+                        put("title", task.title)
+                        put("details", task.details)
+                        put("sourceId", task.sourceId ?: JSONObject.NULL)
+                        put("state", task.state.name)
+                        put("createdAt", task.createdAt)
+                        put("dueEpochDay", task.dueDay ?: JSONObject.NULL)
+                        put("completedAt", task.completedAt ?: JSONObject.NULL)
+                        put("priority", task.priority.name)
+                        put("commitment", task.commitment?.name ?: JSONObject.NULL)
+                    }
+                }))
+                put("events", JSONArray(events.map { event ->
+                    JSONObject().put("id", event.id).put("title", event.title).put("start", event.start).put("end", event.end)
+                        .put("notes", event.notes).put("createdAt", event.createdAt).put("sourceId", event.sourceId ?: JSONObject.NULL)
+                }))
+                put("reminders", JSONArray(schedules.map { reminder ->
+                    JSONObject().apply {
+                        put("taskId", reminder.taskId)
+                        put("nextDelivery", reminder.nextDelivery ?: JSONObject.NULL)
+                        put("repeatDays", reminder.everyDays)
+                        if (portable) {
+                            put("nextAt", reminder.nextAt ?: JSONObject.NULL)
+                            put("lastFired", reminder.lastFired ?: JSONObject.NULL)
+                            put("snoozeAt", reminder.snoozeAt ?: JSONObject.NULL)
+                        }
+                    }
+                }))
             }
+            if (portable) records.put("extras", BackupRecords.snapshot(db))
+            captures to records
         }
+        if (portable) records.put("settings", BackupPreferences.snapshot(context))
+        val attachments = if (includeAttachments) captures.mapNotNull { it.attachment }.distinct() else emptyList()
+        val index = (if (portable) records.toString() else records.toString(2)).encodeToByteArray()
+        var uncompressed = index.size
+        try {
+            if (portable) {
+                require(attachments.size < PortableBackupEntryLimit && uncompressed <= PortableBackupLimit)
+                listOf("captures", "tasks", "events", "reminders").forEach { require(records.getJSONArray(it).length() <= 20_000) }
+                val extras = records.getJSONObject("extras")
+                listOf("links", "conversations", "turns", "rules", "runs").forEach {
+                    require(extras.getJSONArray(it).length() <= 20_000)
+                }
+            }
+            ZipOutputStream(output.buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("lifeos.json"))
+                zip.write(index)
+                zip.closeEntry()
+                for (key in attachments) {
+                    val bytes = files.vault.read(key)
+                    try {
+                        if (portable) {
+                            uncompressed += bytes.size
+                            require(uncompressed <= PortableBackupLimit)
+                        }
+                        zip.putNextEntry(ZipEntry("attachments/$key"))
+                        zip.write(bytes)
+                        zip.closeEntry()
+                    } finally { bytes.fill(0) }
+                }
+            }
+        } finally { index.fill(0) }
         Unit
     }
 

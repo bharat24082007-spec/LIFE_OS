@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import app.lifeos.MainActivity
 import app.lifeos.R
 import app.lifeos.data.LifeRepository
+import app.lifeos.ui.savedUiResources
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -21,11 +22,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private enum class WidgetKind(val heading: String, val route: String, val action: String) {
-    TODAY("Today", "planner", "Open plan"),
-    CAPTURE("Quick capture", "inbox", "Open inbox"),
-    BRIEF("DayBrief", "briefing", "Open briefing"),
-    FOCUS("Focus", "focus", "Open focus")
+private enum class WidgetKind(val heading: Int, val route: String, val action: Int) {
+    TODAY(R.string.ui_today, "planner", R.string.ui_open_plan),
+    CAPTURE(R.string.ui_quick_capture, "inbox", R.string.ui_open_inbox),
+    BRIEF(R.string.ui_day_brief, "briefing", R.string.ui_open_briefing),
+    FOCUS(R.string.ui_focus, "focus", R.string.ui_open_focus)
 }
 
 @EntryPoint
@@ -67,12 +68,13 @@ object WidgetUpdates {
 
 private suspend fun updateWidgets(context: Context, manager: AppWidgetManager, ids: IntArray, kind: WidgetKind) {
     val entry = EntryPointAccessors.fromApplication(context, WidgetEntry::class.java)
+    val strings = savedUiResources(context)
     val body = runCatching {
         when (kind) {
-            WidgetKind.CAPTURE -> "Notes, screenshots and tasks"
+            WidgetKind.CAPTURE -> strings.getString(R.string.ui_widget_capture)
             WidgetKind.FOCUS -> {
                 val end = entry.focus().endsAt.first() ?: 0
-                if (end > System.currentTimeMillis()) "Session in progress" else "Ready for a session"
+                strings.getString(if (end > System.currentTimeMillis()) R.string.ui_focus_active else R.string.ui_focus_ready)
             }
             WidgetKind.TODAY, WidgetKind.BRIEF -> {
                 val now = LocalDate.now().toEpochDay()
@@ -81,31 +83,31 @@ private suspend fun updateWidgets(context: Context, manager: AppWidgetManager, i
                 val due = open.count { it.dueDay == now }
                 if (kind == WidgetKind.TODAY) {
                     val upcoming = open.count { it.dueDay?.let { day -> day in (now + 1)..(now + 7) } == true }
-                    "$due due today · $overdue overdue\n$upcoming due this week"
+                    strings.getString(R.string.ui_widget_plan, due, overdue, upcoming)
                 } else {
                     val commitments = open.count { it.commitment != null }
                     val zone = java.time.ZoneId.systemDefault()
                     val eventCount = entry.events().records.first().count {
                         java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toEpochDay() == now
                     }
-                    "$due due today · $eventCount events\n$commitments open commitments"
+                    strings.getString(R.string.ui_widget_brief, due, eventCount, commitments)
                 }
             }
         }
-    }.getOrDefault("Open LifeOS to refresh")
+    }.getOrDefault(strings.getString(R.string.ui_widget_refresh))
     ids.forEach { id ->
         val view = RemoteViews(context.packageName, R.layout.life_widget).apply {
-            setTextViewText(R.id.widget_heading, kind.heading)
+            setTextViewText(R.id.widget_heading, strings.getString(kind.heading))
             setTextViewText(R.id.widget_body, body)
-            setTextViewText(R.id.widget_primary, kind.action)
+            setTextViewText(R.id.widget_primary, strings.getString(kind.action))
             setOnClickPendingIntent(R.id.widget_primary, link(context, kind.route))
             if (kind == WidgetKind.CAPTURE) {
                 setViewVisibility(R.id.widget_secondary, android.view.View.VISIBLE)
                 setViewVisibility(R.id.widget_tertiary, android.view.View.VISIBLE)
                 setViewVisibility(R.id.widget_quaternary, android.view.View.VISIBLE)
-                setTextViewText(R.id.widget_secondary, "Write note")
-                setTextViewText(R.id.widget_tertiary, "Import photo")
-                setTextViewText(R.id.widget_quaternary, "New task")
+                setTextViewText(R.id.widget_secondary, strings.getString(R.string.ui_write_a_note))
+                setTextViewText(R.id.widget_tertiary, strings.getString(R.string.ui_import_photo))
+                setTextViewText(R.id.widget_quaternary, strings.getString(R.string.ui_new_task))
                 setOnClickPendingIntent(R.id.widget_secondary, link(context, "note"))
                 setOnClickPendingIntent(R.id.widget_tertiary, link(context, "photo"))
                 setOnClickPendingIntent(R.id.widget_quaternary, link(context, "task"))

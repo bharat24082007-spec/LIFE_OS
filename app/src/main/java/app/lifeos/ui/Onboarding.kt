@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +25,10 @@ fun Onboarding(next: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp, androidx.compose.ui.Alignment.CenterVertically)
         ) {
             LifeMark()
-            Text("Your life, intelligently connected.", style = MaterialTheme.typography.displaySmall)
-            Text("Save notes, screenshots, and links. Search them on this device and review suggested actions.")
-            Text("You can enable notification capture and app lock in Settings whenever you’re ready.")
-            Button(onClick = next) { Text("Get started") }
+            Text(uiText(R.string.ui_your_life_intelligently_connected), style = MaterialTheme.typography.displaySmall)
+            Text(uiText(R.string.ui_save_notes_screenshots_and_links_search_them_on_this_device_and_r))
+            Text(uiText(R.string.ui_you_can_enable_notification_capture_and_app_lock_in_settings_when))
+            Button(onClick = next) { Text(uiText(R.string.ui_get_started)) }
         }
     }
 }

@@ -66,23 +66,23 @@ private enum class InboxFilter(val label: String) {
 fun InboxScreen(captures: Load<List<CapturedItem>>, open: (Long) -> Unit, model: LifeViewModel) {
     var filter by rememberSaveable { mutableStateOf(InboxFilter.ACTIVE) }
     var query by rememberSaveable { mutableStateOf("") }
-    val results = captureResults(query, captures, model)
+    val results = captureResults(query, captures, model, inbox = true)
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle(uiText(R.string.inbox_title), "Capture and organize what you want to keep.") }
-        item { SearchInput(query, { query = it }, "Search inbox") }
+        item { PageTitle(uiText(R.string.inbox_title), uiText(R.string.ui_capture_and_organize_what_you_want_to_keep)) }
+        item { SearchInput(query, { query = it }, uiText(R.string.ui_search_inbox)) }
         item { ChoiceChips(InboxFilter.entries, filter, { it.label }, { filter = it }) }
         when (results) {
             Load.Loading -> item { LoadingPanel() }
-            Load.Error -> item { EmptyPanel("Inbox couldn’t load", "Reopen LifeOS to try again.") }
+            Load.Error -> item { EmptyPanel(uiText(R.string.ui_inbox_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
             is Load.Data -> {
                 val visible = results.value.filter(filter::matches)
                 if (visible.isEmpty()) item {
-                    if (query.isNotBlank()) EmptyPanel("No matches", "Try a different search.")
-                    else EmptyPanel("Nothing here yet", when (filter) {
-                        InboxFilter.ACTIVE -> "Tap Capture to save a note."
-                        InboxFilter.FAVORITES -> "Favorite an item from its details."
-                        InboxFilter.ARCHIVE -> "Archived captures will appear here."
-                        InboxFilter.TRASH -> "Deleted captures will appear here until you restore or remove them."
+                    if (query.isNotBlank()) EmptyPanel(uiText(R.string.ui_no_matches), uiText(R.string.ui_try_a_different_search))
+                    else EmptyPanel(uiText(R.string.ui_nothing_here_yet), when (filter) {
+                        InboxFilter.ACTIVE -> uiText(R.string.ui_tap_capture_to_save_a_note)
+                        InboxFilter.FAVORITES -> uiText(R.string.ui_favorite_an_item_from_its_details)
+                        InboxFilter.ARCHIVE -> uiText(R.string.ui_archived_captures_will_appear_here)
+                        InboxFilter.TRASH -> uiText(R.string.ui_deleted_captures_will_appear_here_until_you_restore_or_remove_the)
                     })
                 }
                 items(visible, key = { it.id }) { CaptureRow(it, { open(it.id) }) }
@@ -104,19 +104,20 @@ fun MemoryScreen(
     var tag by rememberSaveable { mutableStateOf("") }
     var source by rememberSaveable { mutableStateOf("") }
     var recent by rememberSaveable { mutableStateOf(0) }
+    val strings = uiResources()
     val threshold = if (recent > 0) LocalDate.now().minusDays((recent - 1).toLong()).atStartOfDay(ZoneId.systemDefault())
         .toInstant().toEpochMilli() else Long.MIN_VALUE
     val hits = captureResults(query, captures, model)
     val taskResults = taskResults(query, tasks, model)
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!searchOnly) item { PageTitle(uiText(R.string.memory_title), "Find your notes and tasks in one place.") }
-        item { SearchInput(query, { query = it }, "Search saved information") }
+        if (!searchOnly) item { PageTitle(uiText(R.string.memory_title), uiText(R.string.ui_find_your_notes_and_tasks_in_one_place)) }
+        item { SearchInput(query, { query = it }, uiText(R.string.ui_search_saved_information)) }
         item {
-            TextButton(onClick = { showFilters = true }) { Text("Filters") }
+            TextButton(onClick = { showFilters = true }) { Text(uiText(R.string.ui_filters)) }
         }
         if (hits is Load.Loading || taskResults is Load.Loading) item { LoadingPanel() }
         if (hits is Load.Error || taskResults is Load.Error) item {
-            EmptyPanel("Some results couldn’t load", "Reopen LifeOS to try again.")
+            EmptyPanel(uiText(R.string.ui_some_results_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again))
         }
 
         val indexed = (hits as? Load.Data)?.value.orEmpty()
@@ -133,14 +134,19 @@ fun MemoryScreen(
         val matchedTasks = if (filter == MemoryFilter.ALL && kind == null && category == null &&
             tag.isBlank() && source.isBlank()) (taskResults as? Load.Data)?.value.orEmpty()
                 .filter { it.createdAt >= threshold } else emptyList()
-        val timeline = (saved.map { TimelineEntry(it.createdAt, capture = it) } +
-            matchedTasks.map { TimelineEntry(it.createdAt, task = it) }).sortedByDescending { it.at }
-        if (timeline.isEmpty() && hits is Load.Data && taskResults is Load.Data) item {
-            if (query.isBlank()) EmptyPanel("Your memory is empty", "Notes and tasks will appear as you save them.")
-            else EmptyPanel("No results", "Try searching for a phrase from a note or task.")
+        val results = saved.map { TimelineEntry(it.createdAt, capture = it) } +
+            matchedTasks.map { TimelineEntry(it.createdAt, task = it) }
+        if (results.isEmpty() && hits is Load.Data && taskResults is Load.Data) item {
+            if (query.isBlank()) EmptyPanel(uiText(R.string.ui_your_memory_is_empty), uiText(R.string.ui_notes_and_tasks_will_appear_as_you_save_them))
+            else EmptyPanel(uiText(R.string.ui_no_results), uiText(R.string.ui_try_searching_for_a_phrase_from_a_note_or_task))
         }
-        timeline.groupBy { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() }.forEach { (day, entries) ->
-            item(key = "day:$day") { Text(displayDay(day.toEpochDay()), style = MaterialTheme.typography.labelLarge) }
+        val groups = if (query.isBlank()) results.sortedByDescending { it.at }
+            .groupBy { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() }
+        else mapOf(null to results)
+        groups.forEach { (day, entries) ->
+            if (day != null) item(key = "day:$day") {
+                Text(displayDay(day.toEpochDay()), style = MaterialTheme.typography.labelLarge)
+            }
             items(entries, key = { if (it.capture != null) "capture:${it.capture.id}" else "task:${it.task?.id}" }) { entry ->
                 entry.capture?.let { CaptureRow(it, { openCapture(it.id) }) }
                 entry.task?.let { TaskRow(it, { openTask(it.id) }) }
@@ -149,21 +155,21 @@ fun MemoryScreen(
     }
     if (showFilters) AlertDialog(
         onDismissRequest = { showFilters = false },
-        title = { Text("Memory filters") },
+        title = { Text(uiText(R.string.ui_memory_filters)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChoiceChips(MemoryFilter.entries, filter, { it.label }, { filter = it })
-                ChoiceChips(listOf(0, 7, 30, 90), recent, { if (it == 0) "Any date" else "Last $it days" }, { recent = it })
-                ChoiceChips(listOf(null) + CaptureKind.entries, kind, { it?.label ?: "Any type" }, { kind = it })
-                ChoiceChips(listOf(null) + CaptureCategory.entries, category, { it?.label ?: "Any category" }, { category = it })
-                OutlinedTextField(tag, { tag = it.take(35) }, label = { Text("Exact tag") }, singleLine = true)
-                OutlinedTextField(source, { source = it.take(100) }, label = { Text("Source name") }, singleLine = true)
+                ChoiceChips(listOf(0, 7, 30, 90), recent, { if (it == 0) strings.getString(R.string.ui_any_date) else strings.getQuantityString(R.plurals.ui_recent_days, it, it) }, { recent = it })
+                ChoiceChips(listOf(null) + CaptureKind.entries, kind, { it?.label ?: strings.getString(R.string.ui_any_type) }, { kind = it })
+                ChoiceChips(listOf(null) + CaptureCategory.entries, category, { it?.label ?: strings.getString(R.string.ui_any_category) }, { category = it })
+                OutlinedTextField(tag, { tag = it.take(35) }, label = { Text(uiText(R.string.ui_exact_tag)) }, singleLine = true)
+                OutlinedTextField(source, { source = it.take(100) }, label = { Text(uiText(R.string.ui_source_name)) }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(onClick = { showFilters = false }) { Text("Apply") } },
+        confirmButton = { TextButton(onClick = { showFilters = false }) { Text(uiText(R.string.ui_apply)) } },
         dismissButton = { TextButton(onClick = {
             filter = MemoryFilter.ALL; recent = 0; kind = null; category = null; source = ""; tag = ""
-        }) { Text("Reset") } }
+        }) { Text(uiText(R.string.ui_reset)) } }
     )
 }
 
@@ -179,10 +185,10 @@ private enum class MemoryFilter(val label: String) {
 private data class TimelineEntry(val at: Long, val capture: CapturedItem? = null, val task: Task? = null)
 
 @Composable
-private fun captureResults(query: String, captures: Load<List<CapturedItem>>, model: LifeViewModel): Load<List<CapturedItem>> {
+private fun captureResults(query: String, captures: Load<List<CapturedItem>>, model: LifeViewModel, inbox: Boolean = false): Load<List<CapturedItem>> {
     if (query.isBlank()) return captures
-    val stream = remember(query, model) {
-        model.findCaptures(query).map<List<CapturedItem>, Load<List<CapturedItem>>> { Load.Data(it) }
+    val stream = remember(query, model, inbox) {
+        (if (inbox) model.searchInbox(query) else model.findCaptures(query)).map<List<CapturedItem>, Load<List<CapturedItem>>> { Load.Data(it) }
             .catch { emit(Load.Error) }
     }
     val results by stream.collectAsStateWithLifecycle(Load.Loading)
@@ -206,15 +212,16 @@ private enum class TaskFilter(val label: String) { OPEN("Open"), COMPLETED("Comp
 fun ActionsScreen(tasks: Load<List<Task>>, open: (Long) -> Unit, state: (Long, TaskState) -> Unit) {
     var filter by rememberSaveable { mutableStateOf(TaskFilter.OPEN) }
     var commitments by rememberSaveable { mutableStateOf(false) }
+    val strings = uiResources()
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle(uiText(R.string.actions_title), "Manage what you need to do.") }
+        item { PageTitle(uiText(R.string.actions_title), uiText(R.string.ui_manage_what_you_need_to_do)) }
         item {
-            ChoiceChips(listOf(false, true), commitments, { if (it) "Commitments" else "All actions" }, { commitments = it })
+            ChoiceChips(listOf(false, true), commitments, { strings.getString(if (it) R.string.ui_commitments else R.string.ui_all_actions) }, { commitments = it })
         }
         item { ChoiceChips(TaskFilter.entries, filter, { it.label }, { filter = it }) }
         when (tasks) {
             Load.Loading -> item { LoadingPanel() }
-            Load.Error -> item { EmptyPanel("Tasks couldn’t load", "Reopen LifeOS to try again.") }
+            Load.Error -> item { EmptyPanel(uiText(R.string.ui_tasks_couldn_t_load), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
             is Load.Data -> {
                 val filtered = tasks.value.filter { !commitments || it.commitment != null }.filter {
                     when (filter) {
@@ -224,8 +231,12 @@ fun ActionsScreen(tasks: Load<List<Task>>, open: (Long) -> Unit, state: (Long, T
                     }
                 }
                 if (filtered.isEmpty()) item {
-                    EmptyPanel("No ${filter.label.lowercase()} tasks",
-                        if (filter == TaskFilter.OPEN) "Create a task to get started." else "Tasks will appear here as you update them.")
+                    EmptyPanel(uiText(when (filter) {
+                        TaskFilter.OPEN -> R.string.ui_no_open_tasks
+                        TaskFilter.COMPLETED -> R.string.ui_no_completed
+                        TaskFilter.DISMISSED -> R.string.ui_no_dismissed
+                    }),
+                        if (filter == TaskFilter.OPEN) uiText(R.string.ui_create_a_task_to_get_started) else uiText(R.string.ui_tasks_will_appear_here_as_you_update_them))
                 }
                 items(filtered, key = { it.id }) { task ->
                     TaskRow(task, { open(task.id) }, if (task.state in OpenStates) {
@@ -241,16 +252,16 @@ fun ActionsScreen(tasks: Load<List<Task>>, open: (Long) -> Unit, state: (Long, T
 internal fun TaskRow(task: Task, open: () -> Unit, complete: (() -> Unit)? = null) {
     val today = LocalDate.now().toEpochDay()
     val metadata = buildList {
-        add(task.state.label)
-        task.commitment?.let { add(it.label) }
-        task.dueDay?.let { add(if (it < today && task.state in OpenStates) "Overdue · ${displayDay(it)}" else displayDay(it)) }
-        if (task.priority != Priority.NORMAL) add(task.priority.label + " priority")
+        add(uiLabel(task.state.label))
+        task.commitment?.let { add(uiLabel(it.label)) }
+        task.dueDay?.let { add(if (it < today && task.state in OpenStates) uiText(R.string.ui_overdue_on, displayDay(it)) else displayDay(it)) }
+        if (task.priority != Priority.NORMAL) add(uiText(R.string.ui_task_priority, uiLabel(task.priority.label)))
     }.joinToString(" · ")
     RecordCard(task.title, metadata, task.details,
         icon = { Icon(Icons.Outlined.Check, null) },
         trailing = {
             if (complete != null) IconButton(onClick = complete) {
-                Icon(Icons.Outlined.Check, "Complete ${task.title}", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Outlined.Check, uiText(R.string.ui_complete_task, task.title), tint = MaterialTheme.colorScheme.primary)
             }
         },
         onClick = open
@@ -260,28 +271,44 @@ internal fun TaskRow(task: Task, open: () -> Unit, complete: (() -> Unit)? = nul
 @Composable
 fun SettingsScreen(display: DisplayPreferences, model: LifeViewModel, plan: () -> Unit, notifications: () -> Unit, brief: () -> Unit, privacy: () -> Unit, bridge: () -> Unit) {
     val ocr by model.ocrLanguage.collectAsStateWithLifecycle()
+    val embeddingBusy by model.embeddingBusy.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("Make it yours", "Appearance and local storage.") }
-        item { SectionHeading("Appearance") }
+        item { PageTitle(uiText(R.string.ui_make_it_yours), uiText(R.string.ui_appearance_and_local_storage)) }
+        item { SectionHeading(uiText(R.string.ui_appearance)) }
         item { ChoiceChips(Appearance.entries, display.appearance, { it.label }, { model.appearance(it) }) }
         if (Build.VERSION.SDK_INT >= 31) item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Use device colors", modifier = Modifier.weight(1f))
+                Text(uiText(R.string.ui_use_device_colors), modifier = Modifier.weight(1f))
                 Switch(display.dynamic, { model.dynamic(it) })
             }
         }
         item { SectionHeading(uiText(R.string.language_title)) }
         item { ChoiceChips(InterfaceLanguage.entries, display.language, { it.label }, { model.language(it) }) }
-        item { SectionHeading("Screenshot and PDF OCR") }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(uiText(R.string.ui_resurface_related_memories_on_today), modifier = Modifier.weight(1f))
+                Switch(display.resurfacing, { model.resurfacing(it) })
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(uiText(R.string.ui_neural_search), modifier = Modifier.weight(1f))
+                Switch(display.neuralSearch, { model.setNeuralSearch(it) }, enabled = !embeddingBusy)
+            }
+            if (embeddingBusy) LoadingPanel()
+        }
+        item { SectionHeading(uiText(R.string.ui_screenshot_and_pdf_ocr)) }
         item { ChoiceChips(OcrLanguage.entries, ocr, { it.label }, { model.ocrLanguage(it) }) }
-        item { TextButton(onClick = plan) { Text("Planner, focus and automations") } }
-        item { SectionHeading("Notifications & briefings") }
-        item { androidx.compose.material3.TextButton(onClick = notifications) { Text("NotifyIQ and app allowlist") } }
-        item { androidx.compose.material3.TextButton(onClick = brief) { Text("DayBrief schedule") } }
-        item { TextButton(onClick = bridge) { Text("Windows Bridge") } }
-        item { SectionHeading("Privacy") }
-        item { androidx.compose.material3.TextButton(onClick = privacy) { Text("Open Privacy Centre") } }
+        item { TextButton(onClick = plan) { Text(uiText(R.string.ui_planner_focus_and_automations)) } }
+        item { SectionHeading(uiText(R.string.ui_notifications_briefings)) }
+        item { androidx.compose.material3.TextButton(onClick = notifications) { Text(uiText(R.string.ui_notifyiq_and_app_allowlist)) } }
+        item { androidx.compose.material3.TextButton(onClick = brief) { Text(uiText(R.string.ui_daybrief_schedule)) } }
+        item { TextButton(onClick = bridge) { Text(uiText(R.string.ui_windows_bridge)) } }
+        item { SectionHeading(uiText(R.string.ui_privacy)) }
+        item { androidx.compose.material3.TextButton(onClick = privacy) { Text(uiText(R.string.ui_open_privacy_centre)) } }
     }
 }
 
@@ -302,6 +329,6 @@ internal fun SearchInput(value: String, change: (String) -> Unit, hint: String) 
 @Composable
 internal fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, choose: (T) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option -> FilterChip(option == selected, { choose(option) }, { Text(label(option)) }) }
+        options.forEach { option -> FilterChip(option == selected, { choose(option) }, { Text(uiLabel(label(option))) }) }
     }
 }

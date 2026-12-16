@@ -1,15 +1,23 @@
 # LifeOS implementation plan
 
+## V2.1 feature freeze
+
+See [FEATURE_AUDIT.md](FEATURE_AUDIT.md) for the original requirement matrix and [TEST_REPORT.md](TEST_REPORT.md) for verification. Feature work pauses after the milestone tag until the [manual checks](MANUAL_TEST_CHECKLIST.md) are complete. The MVP entries below are historical snapshots.
+
 ## V2 development checklist
 
 - [x] **A — Baseline.** Rerun the MVP APK, JVM and isolated emulator tests, including the SQLCipher upgrade fixture. Tag the verified commit. Review lint, replayability and public repository contents.
 - [x] **B — Personal intelligence milestone.** Add opt-in AI providers, encrypted credentials, local retrieval, per-request review, streaming, conversation persistence, memory filters, related captures, commitments, and Hindi and Telugu OCR.
 - [x] Add a guarded Gemini Nano integration and independent English, Hindi and Telugu localization for primary navigation and dashboard labels.
-- [ ] Extend intelligence with semantic embedding retrieval, richer action proposals, custom collections, and translation coverage across all screens.
+- [x] Add hybrid ranking, offline multilingual concept embeddings and optional EmbeddingGemma capture search.
+- [x] Expand English, Hindi and Telugu Android screen resources.
+- [ ] Verify translations on physical devices and close remaining platform and generated-text language gaps. Richer AI action proposals and custom collections remain open.
 - [x] **C — Daily productivity milestone.** Add camera and voice capture, PDF text extraction with OCR fallback, QR/barcode capture, date-grouped planning, events and overlap reviews, AutoLife rules, and summary widgets.
-- [ ] Expand AutoLife to location, battery and charging triggers, and add explicit weekdays, time windows and device-specific verification.
+- [x] Add opt-in enter/exit geofences, sampled battery and charging rules, and local weekday and time conditions.
+- [ ] Complete device verification for location and scheduled background work. Network conditions and the expanded action catalogue remain open.
 - [x] **D — Privacy milestone.** Encrypt original attachments and migrate existing data safely. Add a portable encrypted restore with integrity checks for captures, tasks and events.
-- [ ] Extend restore coverage to conversations, settings, reminders, rules and connection history. Add a durable privacy and consent audit.
+- [x] Extend encrypted restore to reminders, links, conversations and citations, automations, execution history and selected settings.
+- [ ] Add non-secret connection history and a durable privacy and consent audit.
 - [x] **E — Windows milestone.** Build Windows Bridge with manual one-use pairing, TLS certificate pinning, client authentication, revocation, file integrity, clipboard and link exchange, and a guarded loopback Ollama proxy.
 - [ ] Add discovery, multiple trusted devices, restart-persistent pairing, and resumable transfers.
 - [x] **F — Build verification.** Generate Android and Windows development artifacts and verify offline Android workflows and cross-platform transfer fixtures.
@@ -63,4 +71,3 @@ The Phase 4 APK built and passed twelve JVM and six connected tests on Android 1
 The final APK installed and cold-launched on the Android 17 emulator. All 12 JVM tests and 11 connected tests passed with emulator Wi-Fi and mobile data disabled. Android Lint reported zero errors and 12 warnings. The tested paths include shared-text intake, offline OCR, full-text search, suggestion creation, task completion, deletion undo, listener revocation and sensitive-notification exclusion, encrypted database migration, ZIP export, and reminder posting and snooze.
 
 The debug MVP targets API 36, runs on API 26 and later, and was tested on an API 37 emulator. Because the database encryption key is device-bound, LifeOS disables Android app backup and device transfer. The user-generated ZIP is portable and unencrypted. Retention applies to captures and attached originals. Reminder and briefing alarms can be delayed by Android. The reminder test exercises schedule registration and calls the delivery path directly. It verifies Android notification posting and snooze without depending on the emulator's alarm batching. The only LifeAI provider in this build is the offline rules provider.
-

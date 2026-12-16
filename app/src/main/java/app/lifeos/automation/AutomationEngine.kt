@@ -1,5 +1,6 @@
 package app.lifeos.automation
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -24,7 +25,8 @@ import kotlinx.coroutines.flow.Flow
 
 enum class RuleTrigger(val label: String) {
     CAPTURE("New capture"), NOTIFICATION("Approved notification"), TASK_DONE("Task completed"),
-    DUE_SOON("Task due soon"), DAILY("Daily check"), MANUAL("Manual run")
+    DUE_SOON("Task due soon"), DAILY("Daily check"), MANUAL("Manual run"), ARRIVAL("Enter a location"), DEPARTURE("Leave a location"),
+    BATTERY("Battery at or below threshold"), CHARGING("While charging")
 }
 enum class RuleAction(val label: String) { SUGGEST_TASK("Suggest a task"), RECORD_INSIGHT("Record an insight") }
 
@@ -36,7 +38,10 @@ data class AutomationRule(
     val keyword: String,
     val source: String,
     val action: RuleAction,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    @ColumnInfo(defaultValue = "''") val locationSpec: String = "",
+    @ColumnInfo(defaultValue = "''") val schedule: String = "",
+    @ColumnInfo(defaultValue = "0") val batteryThreshold: Int = 0
 )
 
 @Entity(tableName = "automation_runs",
@@ -62,6 +67,9 @@ data class RuleEvent(
 
 @Dao
 interface AutomationDao {
+    @Query("SELECT * FROM automation_runs ORDER BY id")
+    suspend fun allRuns(): List<AutomationRun>
+
     @Query("SELECT * FROM automation_rules ORDER BY id DESC")
     fun observeRules(): Flow<List<AutomationRule>>
 
@@ -107,10 +115,32 @@ class AutomationEngine @Inject constructor(private val db: LifeDatabase, private
 
     suspend fun create(rule: AutomationRule) {
         require(rule.title.isNotBlank())
-        require(rule.keyword.isNotBlank() || rule.trigger in setOf(RuleTrigger.DAILY, RuleTrigger.DUE_SOON, RuleTrigger.MANUAL)) {
+        if (rule.trigger.isLocation) require(LocationZone.parse(rule.locationSpec) != null)
+        if (rule.schedule.isNotEmpty()) require(RuleSchedule.parse(rule.schedule) != null)
+        if (rule.trigger == RuleTrigger.BATTERY) require(rule.batteryThreshold in 1..99)
+        require(rule.keyword.isNotBlank() || rule.trigger.isLocation || rule.trigger in setOf(RuleTrigger.DAILY, RuleTrigger.DUE_SOON, RuleTrigger.MANUAL,
+            RuleTrigger.BATTERY, RuleTrigger.CHARGING)) {
             "Enter a keyword for this trigger."
         }
         dao.add(rule.copy(title = rule.title.trim().take(90), keyword = rule.keyword.trim().take(100), source = rule.source.trim().take(100)))
+    }
+
+    suspend fun rule(id: Long) = dao.rule(id)
+
+    suspend fun reregisterLocation(location: LocationRules) {
+        if (!location.allowed()) return
+        for (trigger in listOf(RuleTrigger.ARRIVAL, RuleTrigger.DEPARTURE)) {
+            for (rule in dao.active(trigger)) {
+                try { location.register(rule) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { /* Permission or Play services can change after startup. */ }
+            }
+        }
+    }
+
+    suspend fun location(id: Long, trigger: RuleTrigger) {
+        val rule = dao.rule(id)?.takeIf { it.trigger == trigger && trigger.isLocation } ?: return
+        apply(rule, RuleEvent(trigger, "location:${trigger.name}:${clock.millis() / 300_000}", rule.title))
     }
 
     suspend fun enable(id: Long, enabled: Boolean) = dao.enable(id, enabled)
@@ -133,9 +163,14 @@ class AutomationEngine @Inject constructor(private val db: LifeDatabase, private
         apply(rule, RuleEvent(RuleTrigger.MANUAL, "manual:${clock.millis() / 60_000}", sample.take(120)))
     }
 
-    suspend fun review() {
+    suspend fun review(battery: Int? = null, charging: Boolean = false) {
         val today = LocalDate.now(clock.withZone(ZoneId.systemDefault()))
         dispatch(RuleEvent(RuleTrigger.DAILY, "day:$today", "Daily check"))
+        if (battery != null) {
+            val event = RuleEvent(RuleTrigger.BATTERY, "battery:$today", "Battery $battery%")
+            dao.active(RuleTrigger.BATTERY).filter { battery <= it.batteryThreshold }.forEach { apply(it, event) }
+        }
+        if (charging) dispatch(RuleEvent(RuleTrigger.CHARGING, "charging:$today", "Charging"))
         db.tasks().dueSoon(today.toEpochDay(), today.plusDays(1).toEpochDay()).forEach { task ->
             dispatch(RuleEvent(RuleTrigger.DUE_SOON, "due:${task.id}:${task.dueDay}", task.title, task.details, priority = task.priority))
         }
@@ -149,6 +184,8 @@ class AutomationEngine @Inject constructor(private val db: LifeDatabase, private
         val rule = dao.rule(candidate.id) ?: return@withTransaction
         if (!RuleMatch.matches(rule, event)) return@withTransaction
         val now = clock.millis()
+        if (rule.schedule.isNotEmpty() && RuleSchedule.parse(rule.schedule)
+                ?.matches(java.time.ZonedDateTime.ofInstant(clock.instant(), ZoneId.systemDefault())) != true) return@withTransaction
         if (dao.countRecent(rule.id, now - 86_400_000) >= 8) return@withTransaction
         val summary = "${rule.title} · ${event.title}".take(200)
         if (dao.record(AutomationRun(ruleId = rule.id, eventKey = event.key, createdAt = now, summary = summary)) < 0) {

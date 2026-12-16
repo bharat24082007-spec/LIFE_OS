@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -40,6 +42,7 @@ import kotlinx.coroutines.launch
 fun BridgeScreen(client: BridgeClient) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val strings = uiResources()
     val clipboard = remember { context.getSystemService(ClipboardManager::class.java) }
     var profile by remember { mutableStateOf<BridgeProfile?>(null) }
     var status by remember { mutableStateOf<BridgeStatus?>(null) }
@@ -55,7 +58,7 @@ fun BridgeScreen(client: BridgeClient) {
     suspend fun refresh(active: BridgeProfile) {
         status = client.status(active)
         items = client.items(active)
-        message = "Connected"
+        message = strings.getString(R.string.bridge_connected)
     }
 
     fun run(action: suspend () -> Unit) {
@@ -65,11 +68,11 @@ fun BridgeScreen(client: BridgeClient) {
                 message = null
                 action()
             } catch (e: CancellationException) {
-                message = "Transfer cancelled"
+                message = strings.getString(R.string.bridge_cancelled)
                 throw e
             } catch (_: Exception) {
                 status = null
-                message = "Bridge couldn’t complete the request. Check the paired Windows app."
+                message = strings.getString(R.string.bridge_failed)
             } finally { operation = null }
         }
         operation?.start()
@@ -78,7 +81,7 @@ fun BridgeScreen(client: BridgeClient) {
     LaunchedEffect(client) {
         try { profile = client.paired() }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { message = "Couldn’t read the paired device." }
+        catch (_: Exception) { message = strings.getString(R.string.bridge_could_not_read) }
     }
 
     val sendFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { chosen ->
@@ -86,10 +89,10 @@ fun BridgeScreen(client: BridgeClient) {
         if (active != null && chosen.isNotEmpty()) run {
             val batch = chosen.take(20)
             batch.forEachIndexed { index, file ->
-                message = "Sending ${index + 1} of ${batch.size}"
+                message = strings.getString(R.string.bridge_sending, index + 1, batch.size)
                 client.sendFile(active, file)
             }
-            message = "Sent ${batch.size} files"
+            message = strings.getQuantityString(R.plurals.bridge_sent, batch.size, batch.size)
         }
     }
     val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -97,20 +100,20 @@ fun BridgeScreen(client: BridgeClient) {
         val item = selected
         selected = null
         if (uri != null && active != null && item != null) run {
-            message = "Downloading ${item.value}"
+            message = strings.getString(R.string.bridge_downloading, item.value)
             client.receive(active, item, uri)
             refresh(active)
-            message = "File saved"
+            message = strings.getString(R.string.bridge_file_saved)
         }
     }
 
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("Bridge", "Exchange files, links, and clipboard text with a paired Windows device.") }
+        item { PageTitle(uiText(R.string.ui_bridge), uiText(R.string.ui_exchange_files_links_and_clipboard_text_with_a_paired_windows_dev)) }
         val active = profile
         if (active == null) {
             item {
                 OutlinedTextField(payload, { payload = it.take(4096) }, Modifier.fillMaxWidth(),
-                    label = { Text("Pairing payload from Windows") }, maxLines = 5)
+                    label = { Text(uiText(R.string.ui_pairing_payload_from_windows)) }, maxLines = 5)
                 Button(enabled = payload.isNotBlank() && !busy, onClick = {
                     val input = payload
                     payload = ""
@@ -119,45 +122,46 @@ fun BridgeScreen(client: BridgeClient) {
                         profile = paired
                         refresh(paired)
                     }
-                }) { Text("Pair with Windows") }
+                }) { Text(uiText(R.string.ui_pair_with_windows)) }
             }
         } else {
             item {
                 val device = status
-                EmptyPanel(device?.name ?: "Paired Windows device", if (device == null) active.url else buildList {
-                    add("Online")
-                    device.battery?.let { add("Battery $it%") }
-                    if (device.charging == true) add("Charging")
-                    add("${device.available / 1_048_576} MiB available")
-                    if (device.ollama) add("Ollama enabled")
+                EmptyPanel(device?.name ?: uiText(R.string.ui_paired_windows_device), if (device == null) active.url else buildList {
+                    add(uiText(R.string.ui_online))
+                    device.battery?.let { add(uiText(R.string.ui_battery_percent, it)) }
+                    if (device.charging == true) add(uiText(R.string.ui_charging))
+                    add(uiText(R.string.ui_available_mib, device.available / 1_048_576))
+                    device.connectedAt?.let { add(uiText(R.string.ui_bridge_connected_since, displayInstant(it))) }
+                    if (device.ollama) add(uiText(R.string.ui_ollama_enabled))
                 }.joinToString(" · "))
             }
             item {
                 Row {
-                    TextButton(onClick = { run { refresh(active) } }, enabled = !busy) { Text("Refresh") }
+                    TextButton(onClick = { run { refresh(active) } }, enabled = !busy) { Text(uiText(R.string.ui_refresh)) }
                     TextButton(onClick = { run {
                         client.forget()
                         profile = null; status = null; items = emptyList()
-                        message = "Removed Windows device on Android"
-                    } }, enabled = !busy) { Text("Forget device") }
+                        message = strings.getString(R.string.bridge_removed)
+                    } }, enabled = !busy) { Text(uiText(R.string.ui_forget_device)) }
                 }
             }
             item {
-                Button(onClick = { sendFiles.launch(arrayOf("*/*")) }, enabled = !busy) { Text("Send files") }
+                Button(onClick = { sendFiles.launch(arrayOf("*/*")) }, enabled = !busy) { Text(uiText(R.string.ui_send_files)) }
                 TextButton(onClick = {
                     val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                    if (text.isBlank()) message = "Clipboard has no text"
-                    else run { client.send(active, "clipboard", text); message = "Clipboard sent" }
-                }, enabled = !busy) { Text("Send clipboard text") }
+                    if (text.isBlank()) message = strings.getString(R.string.bridge_empty_clipboard)
+                    else run { client.send(active, "clipboard", text); message = strings.getString(R.string.bridge_clipboard_sent) }
+                }, enabled = !busy) { Text(uiText(R.string.ui_send_clipboard_text)) }
             }
             item {
-                OutlinedTextField(link, { link = it.take(4096) }, Modifier.fillMaxWidth(), label = { Text("Link to send") })
+                OutlinedTextField(link, { link = it.take(4096) }, Modifier.fillMaxWidth(), label = { Text(uiText(R.string.ui_link_to_send)) })
                 TextButton(onClick = {
                     val url = link
-                    run { client.send(active, "link", url); link = ""; message = "Link sent" }
-                }, enabled = validLink(link) && !busy) { Text("Send link") }
+                    run { client.send(active, "link", url); link = ""; message = strings.getString(R.string.bridge_link_sent) }
+                }, enabled = validLink(link) && !busy) { Text(uiText(R.string.ui_send_link)) }
             }
-            if (items.isEmpty()) item { EmptyPanel("No incoming items", "Queue an item on Windows, then refresh.") }
+            if (items.isEmpty()) item { EmptyPanel(uiText(R.string.ui_no_incoming_items), uiText(R.string.ui_queue_an_item_on_windows_then_refresh)) }
             items(items, key = { it.id }) { item ->
                 Column {
                     Text(item.value.take(150))
@@ -166,36 +170,36 @@ fun BridgeScreen(client: BridgeClient) {
                             "file" -> TextButton(enabled = !busy, onClick = {
                                 selected = item
                                 saveFile.launch(item.value.take(120))
-                            }) { Text("Save received file") }
+                            }) { Text(uiText(R.string.ui_save_received_file)) }
                             "clipboard" -> TextButton(enabled = !busy, onClick = {
                                 clipboard.setPrimaryClip(ClipData.newPlainText("LifeOS Bridge", item.value))
-                                run { client.acknowledge(active, item); refresh(active); message = "Copied to clipboard" }
-                            }) { Text("Copy received text") }
+                                run { client.acknowledge(active, item); refresh(active); message = strings.getString(R.string.bridge_copied) }
+                            }) { Text(uiText(R.string.ui_copy_received_text)) }
                             "link" -> TextButton(enabled = !busy && validLink(item.value), onClick = {
                                 openLink = item.value
-                            }) { Text("Review link") }
+                            }) { Text(uiText(R.string.ui_review_link)) }
                         }
                         TextButton(enabled = !busy, onClick = { run {
                             client.acknowledge(active, item)
                             refresh(active)
-                        } }) { Text("Dismiss item") }
+                        } }) { Text(uiText(R.string.ui_dismiss_item)) }
                     }
                 }
             }
         }
-        if (busy) item { TextButton(onClick = { operation?.cancel() }) { Text("Cancel operation") } }
+        if (busy) item { TextButton(onClick = { operation?.cancel() }) { Text(uiText(R.string.ui_cancel_operation)) } }
         message?.let { item { Text(it) } }
     }
     openLink?.let { url ->
         AlertDialog(
             onDismissRequest = { openLink = null },
-            title = { Text("Open this link in your browser?") },
+            title = { Text(uiText(R.string.ui_open_this_link_in_your_browser)) },
             text = { Text(url) },
             confirmButton = { TextButton(onClick = {
                 if (validLink(url)) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                 openLink = null
-            }) { Text("Open") } },
-            dismissButton = { TextButton(onClick = { openLink = null }) { Text("Cancel") } }
+            }) { Text(uiText(R.string.ui_open)) } },
+            dismissButton = { TextButton(onClick = { openLink = null }) { Text(uiText(R.string.ui_cancel)) } }
         )
     }
 }

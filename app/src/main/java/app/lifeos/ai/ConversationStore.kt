@@ -42,6 +42,9 @@ data class AiTurn(
 
 @Dao
 interface ConversationDao {
+    @Query("SELECT * FROM ai_turns ORDER BY id")
+    suspend fun allTurns(): List<AiTurn>
+
     @Query("SELECT * FROM ai_conversations ORDER BY updatedAt DESC, id DESC")
     fun observe(): Flow<List<AiConversation>>
 

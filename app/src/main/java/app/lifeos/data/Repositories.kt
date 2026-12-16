@@ -13,6 +13,10 @@ import java.time.ZoneId
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import app.lifeos.capture.ftsPrefixQuery
+import app.lifeos.memory.SemanticSearch
+import app.lifeos.memory.NeuralSearch
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.first
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -46,7 +50,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): LifeDatabase =
         Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
             .openHelperFactory(EncryptedDatabaseFactory(context))
-            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration, AutomationMigration, EventMigration)
+            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration, AutomationMigration, EventMigration, LocationRuleMigration)
             .build()
 
     @Provides
@@ -129,26 +133,40 @@ class LifeRepository @Inject constructor(
     suspend fun attachmentKeys() = captureDao.attachmentsBefore(Long.MAX_VALUE)
     suspend fun retryImport(id: Long) = captureDao.retry(id) > 0
 
-    fun searchCaptures(query: String): kotlinx.coroutines.flow.Flow<List<CapturedItem>> {
-        val phrase = ftsPrefixQuery(query)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun searchCaptures(query: String, neural: Boolean = false, anyWord: Boolean = false, semantic: Boolean = true): kotlinx.coroutines.flow.Flow<List<CapturedItem>> {
+        val phrase = ftsPrefixQuery(query, anyWord)
         if (phrase.isEmpty()) return flowOf(emptyList())
         val indexed = captureDao.search(phrase)
-        if (!regional(query)) return indexed
-        return combine(indexed, captures) { hits, items ->
-            (hits + items.asSequence().take(1000).filter {
+        if (!neural && !regional(query) && (!semantic || SemanticSearch.embed(query).all { it == 0f })) return indexed
+        val candidates = captureDao.semanticCandidates()
+        val hybrid = combine(indexed, candidates) { hits, items ->
+            val regionalHits = if (regional(query)) items.filter {
                 regionalMatch(query, it.title, it.body, it.extracted, it.tags)
-            }.take(100)).distinctBy { it.id }
+            }.take(100) else emptyList()
+            val lexical = (hits + regionalHits).distinctBy { it.id }
+            if (!semantic) lexical else SemanticSearch.rank(query, lexical, items, CapturedItem::id) {
+                SemanticSearch.embed(it.title, it.body, it.extracted, it.tags)
+            }
         }.flowOn(Dispatchers.Default)
+        return if (neural) hybrid.transformLatest { base ->
+            emit(base)
+            NeuralSearch.rank(query, base, candidates.first())?.let { emit(it) }
+        }.flowOn(Dispatchers.Default) else hybrid
     }
 
     fun searchTasks(query: String): kotlinx.coroutines.flow.Flow<List<Task>> {
         val phrase = ftsPrefixQuery(query)
         if (phrase.isEmpty()) return flowOf(emptyList())
         val indexed = taskDao.search(phrase)
-        if (!regional(query)) return indexed
-        return combine(indexed, tasks) { hits, items ->
-            (hits + items.asSequence().take(1000).filter { regionalMatch(query, it.title, it.details) }.take(100))
-                .distinctBy { it.id }
+        if (!regional(query) && SemanticSearch.embed(query).all { it == 0f }) return indexed
+        return combine(indexed, taskDao.semanticCandidates()) { hits, items ->
+            val regionalHits = if (regional(query)) items.filter {
+                regionalMatch(query, it.title, it.details)
+            }.take(100) else emptyList()
+            SemanticSearch.rank(query, (hits + regionalHits).distinctBy { it.id }, items, Task::id) {
+                SemanticSearch.embed(it.title, it.details)
+            }
         }.flowOn(Dispatchers.Default)
     }
 
@@ -264,7 +282,7 @@ enum class InterfaceLanguage(val tag: String?, val label: String) {
     SYSTEM(null, "System"), ENGLISH("en", "English"), HINDI("hi", "हिन्दी"), TELUGU("te", "తెలుగు")
 }
 
-private val Context.settings by preferencesDataStore(name = "appearance")
+internal val Context.settings by preferencesDataStore(name = "appearance")
 
 @Singleton
 class AppearanceRepository @Inject constructor(@ApplicationContext context: Context) {
@@ -272,6 +290,8 @@ class AppearanceRepository @Inject constructor(@ApplicationContext context: Cont
     private val appearance = stringPreferencesKey("appearance")
     private val dynamic = booleanPreferencesKey("dynamic_color")
     private val language = stringPreferencesKey("interface_language")
+    private val resurfacing = booleanPreferencesKey("memory_resurfacing")
+    private val neuralSearch = booleanPreferencesKey("neural_search")
 
     val preferences = settings.data.catch {
         if (it is IOException) emit(emptyPreferences()) else throw it
@@ -279,14 +299,17 @@ class AppearanceRepository @Inject constructor(@ApplicationContext context: Cont
         DisplayPreferences(
             Appearance.entries.firstOrNull { mode -> mode.name == it[appearance] } ?: Appearance.SYSTEM,
             it[dynamic] ?: false,
-            InterfaceLanguage.entries.firstOrNull { option -> option.name == it[language] } ?: InterfaceLanguage.SYSTEM
+            InterfaceLanguage.entries.firstOrNull { option -> option.name == it[language] } ?: InterfaceLanguage.SYSTEM,
+            it[resurfacing] ?: true, it[neuralSearch] ?: false
         )
     }
 
     suspend fun setAppearance(mode: Appearance) { settings.edit { it[appearance] = mode.name } }
     suspend fun setDynamic(enabled: Boolean) { settings.edit { it[dynamic] = enabled } }
     suspend fun setLanguage(option: InterfaceLanguage) { settings.edit { it[language] = option.name } }
+    suspend fun setResurfacing(enabled: Boolean) { settings.edit { it[resurfacing] = enabled } }
+    suspend fun setNeuralSearch(enabled: Boolean) { settings.edit { it[neuralSearch] = enabled } }
 }
 
 data class DisplayPreferences(val appearance: Appearance = Appearance.SYSTEM, val dynamic: Boolean = false,
-    val language: InterfaceLanguage = InterfaceLanguage.SYSTEM)
+    val language: InterfaceLanguage = InterfaceLanguage.SYSTEM, val resurfacing: Boolean = true, val neuralSearch: Boolean = false)

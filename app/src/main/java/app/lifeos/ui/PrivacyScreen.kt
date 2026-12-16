@@ -1,5 +1,8 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit, openBackup: () -> Unit) {
+    val strings = uiResources()
     val context = LocalContext.current
     val settings by model.privacy.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -35,51 +39,51 @@ fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit, openBackup: () -> Un
         it?.let(model::export)
     }
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("Privacy Centre", "Control access and manage the data saved on your device.") }
+        item { PageTitle(uiText(R.string.ui_privacy_centre), uiText(R.string.ui_control_access_and_manage_the_data_saved_on_your_device)) }
         item {
-            SectionHeading("App lock")
+            SectionHeading(uiText(R.string.ui_app_lock))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Require device authentication", Modifier.weight(1f))
+                Text(uiText(R.string.ui_require_device_authentication), Modifier.weight(1f))
                 Switch(
                     checked = settings?.lock == true, enabled = settings != null,
                     onCheckedChange = { enabled ->
-                        authenticate(activity, { model.setLock(enabled) }, { authError = it })
+                        authenticate(activity, strings, { model.setLock(enabled) }, { authError = it })
                     }
                 )
             }
             authError?.let { Text(it) }
         }
         item {
-            SectionHeading("Permissions")
-            Text(if (model.notificationAccess()) "Notification access enabled" else "Notification access off")
-            Text(if (model.canPostNotifications()) "Posting notifications allowed" else "Posting notifications off")
+            SectionHeading(uiText(R.string.ui_permissions))
+            Text(if (model.notificationAccess()) uiText(R.string.ui_notification_access_enabled) else uiText(R.string.ui_notification_access_off))
+            Text(if (model.canPostNotifications()) uiText(R.string.ui_posting_notifications_allowed) else uiText(R.string.ui_posting_notifications_off))
             TextButton(onClick = {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:${context.packageName}")))
-            }) { Text("Manage Android permissions") }
+                    "package:${context.packageName}".toUri()))
+            }) { Text(uiText(R.string.ui_manage_android_permissions)) }
         }
         item {
-            SectionHeading("Capture retention")
-            Text("Automatically remove older captures and their attachments.")
+            SectionHeading(uiText(R.string.ui_capture_retention))
+            Text(uiText(R.string.ui_automatically_remove_older_captures_and_their_attachments))
             ChoiceChips(listOf(0, 30, 90, 365), settings?.retentionDays ?: 0,
-                { if (it == 0) "Keep all" else "$it days" },
+                { if (it == 0) strings.getString(R.string.ui_keep_all) else strings.getQuantityString(R.plurals.ui_days, it, it) },
                 { model.retention(it) }
             )
         }
         item {
-            SectionHeading("Data export and deletion")
-            Text("The ZIP contains an unencrypted copy of your captures, attachments, tasks and reminders.")
-            TextButton(onClick = openBackup) { Text("Encrypted backup and restore") }
-            TextButton(onClick = { export.launch("LifeOS-export.zip") }) { Text("Export ZIP") }
-            TextButton(onClick = { confirm = true }) { Text("Delete saved data") }
+            SectionHeading(uiText(R.string.ui_data_export_and_deletion))
+            Text(uiText(R.string.ui_the_zip_contains_an_unencrypted_copy_of_your_captures_attachments))
+            TextButton(onClick = openBackup) { Text(uiText(R.string.ui_encrypted_backup_and_restore)) }
+            TextButton(onClick = { export.launch("LifeOS-export.zip") }) { Text(uiText(R.string.ui_export_zip)) }
+            TextButton(onClick = { confirm = true }) { Text(uiText(R.string.ui_delete_saved_data)) }
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Delete saved LifeOS data?") },
-        text = { Text("This permanently deletes captures, tasks, reminders, and AI conversations. It also removes the saved AI provider key, turns off briefings, and clears the notification allowlist.") },
-        confirmButton = { TextButton(onClick = { confirm = false; stopAi(); model.erase() }) { Text("Delete all") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+        title = { Text(uiText(R.string.ui_delete_saved_lifeos_data)) },
+        text = { Text(uiText(R.string.ui_this_permanently_deletes_captures_tasks_reminders_and_ai_conversa)) },
+        confirmButton = { TextButton(onClick = { confirm = false; stopAi(); model.erase() }) { Text(uiText(R.string.ui_delete_all)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(uiText(R.string.ui_cancel)) } }
     )
 }

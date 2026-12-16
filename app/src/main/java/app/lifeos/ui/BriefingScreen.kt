@@ -1,5 +1,7 @@
 package app.lifeos.ui
 
+import app.lifeos.R
+
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,39 +42,39 @@ fun BriefingScreen(
     var time by rememberSaveable { mutableStateOf("") }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("DayBrief", "Your morning plan and evening review.") }
+        item { PageTitle("DayBrief", uiText(R.string.ui_your_morning_plan_and_evening_review)) }
         item { ChoiceChips(BriefSlot.entries, slot, { it.label }, { slot = it }) }
         if (captures is Load.Data && tasks is Load.Data) {
             val brief = BriefComposer.compose(slot, tasks.value, captures.value, ZonedDateTime.now(), (events as? Load.Data)?.value.orEmpty())
-            item { EmptyPanel("${slot.label} briefing", brief.text) }
-            if (brief.tasks.isNotEmpty()) item { SectionHeading("Tasks") }
+            item { EmptyPanel(uiText(R.string.ui_briefing_slot, uiLabel(slot.label)), brief.text(uiResources())) }
+            if (brief.tasks.isNotEmpty()) item { SectionHeading(uiText(R.string.ui_tasks)) }
             items(brief.tasks.take(10), key = { "task:${it.id}" }) { TaskRow(it, { openTask(it.id) }) }
-            if (brief.events.isNotEmpty()) item { SectionHeading("Events") }
+            if (brief.events.isNotEmpty()) item { SectionHeading(uiText(R.string.ui_events)) }
             items(brief.events.take(10), key = { "event:${it.id}" }) { event ->
                 TextButton(onClick = { openEvent(event.id) }) { Text("${event.title} · ${eventTime(event.start)}") }
             }
-            if (brief.captures.isNotEmpty()) item { SectionHeading("Captures") }
+            if (brief.captures.isNotEmpty()) item { SectionHeading(uiText(R.string.ui_captures)) }
             items(brief.captures.take(10), key = { "capture:${it.id}" }) { CaptureRow(it, { openCapture(it.id) }) }
         } else if (captures is Load.Error || tasks is Load.Error) {
-            item { EmptyPanel("Briefing unavailable", "Reopen LifeOS to try again.") }
+            item { EmptyPanel(uiText(R.string.ui_briefing_unavailable), uiText(R.string.ui_reopen_lifeos_to_try_again)) }
         } else item { LoadingPanel() }
         val scheduled = settings[slot]
-        item { SectionHeading("Schedule") }
+        item { SectionHeading(uiText(R.string.ui_schedule)) }
         item {
-            Text(if (scheduled < 0) "Delivery off" else "Around " + LocalTime.of(scheduled / 60, scheduled % 60).format(BriefTime))
+            Text(if (scheduled < 0) uiText(R.string.ui_delivery_off) else uiText(R.string.ui_around_time, LocalTime.of(scheduled / 60, scheduled % 60).format(BriefTime)))
             TextButton(onClick = {
                 time = if (scheduled >= 0) LocalTime.of(scheduled / 60, scheduled % 60).format(BriefTime)
                 else if (slot == BriefSlot.MORNING) "08:00" else "20:00"
                 edit = true
-            }) { Text(if (scheduled < 0) "Schedule briefing" else "Change delivery time") }
-            if (scheduled >= 0) TextButton(onClick = { model.briefingTime(slot, -1) }) { Text("Turn off delivery") }
+            }) { Text(if (scheduled < 0) uiText(R.string.ui_schedule_briefing) else uiText(R.string.ui_change_delivery_time)) }
+            if (scheduled >= 0) TextButton(onClick = { model.briefingTime(slot, -1) }) { Text(uiText(R.string.ui_turn_off_delivery)) }
         }
     }
     if (edit) {
         val parsed = runCatching { LocalTime.parse(time) }.getOrNull()
         AlertDialog(
             onDismissRequest = { edit = false },
-            title = { Text("${slot.label} briefing time") },
+            title = { Text(uiText(R.string.ui_briefing_slot_time, uiLabel(slot.label))) },
             text = {
                 OutlinedTextField(time, { if (it.length <= 5) time = it },
                     label = { Text("24-hour time · HH:MM") }, singleLine = true)
@@ -85,9 +87,9 @@ fun BriefingScreen(
                     if (!model.canPostNotifications()) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                }) { Text("Save time") }
+                }) { Text(uiText(R.string.ui_save_time)) }
             },
-            dismissButton = { TextButton(onClick = { edit = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { edit = false }) { Text(uiText(R.string.ui_cancel)) } }
         )
     }
 }

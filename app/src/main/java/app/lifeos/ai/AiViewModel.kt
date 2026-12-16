@@ -1,6 +1,7 @@
 package app.lifeos.ai
 
 import androidx.lifecycle.ViewModel
+import app.lifeos.R
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class AiStatus(val resource: Int, val count: Int? = null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AiViewModel @Inject constructor(
@@ -30,7 +33,7 @@ class AiViewModel @Inject constructor(
     private val working = MutableStateFlow(false)
     private val approval = MutableStateFlow<RemoteDraft?>(null)
     private val partial = MutableStateFlow("")
-    private val notice = MutableStateFlow<String?>(null)
+    private val notice = MutableStateFlow<AiStatus?>(null)
     private val nanoAvailability = MutableStateFlow<NanoStatus?>(null)
     val nanoStatus = nanoAvailability.asStateFlow()
     private val discovered = MutableStateFlow<List<String>>(emptyList())
@@ -44,10 +47,10 @@ class AiViewModel @Inject constructor(
     val streaming = partial.asStateFlow()
     val status = notice.asStateFlow()
     val availableModels = discovered.asStateFlow()
-    val conversations = history.conversations.catch { notice.value = "Couldn’t load conversations." }
+    val conversations = history.conversations.catch { notice.value = AiStatus(R.string.ai_conversations_unavailable) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val turns = current.flatMapLatest { id -> id?.let(history::turns) ?: flowOf(emptyList()) }
-        .catch { notice.value = "Couldn’t load this conversation." }
+        .catch { notice.value = AiStatus(R.string.ai_conversation_unavailable) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init { refreshSettings() }
@@ -59,33 +62,33 @@ class AiViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                notice.value = "Saved provider settings are unavailable. Offline answers are available."
+                notice.value = AiStatus(R.string.ai_settings_unavailable)
             }
         }
     }
 
     fun save(settings: ProviderSettings, key: String, clear: Boolean) {
-        run("Couldn’t save the provider settings.") {
+        run(AiStatus(R.string.ai_save_failed)) {
             configuration.value = settingsStore.save(settings, key, clear)
             discovered.value = emptyList()
-            notice.value = "Provider settings saved."
+            notice.value = AiStatus(R.string.ai_settings_saved)
         }
     }
 
-    fun testConnection() = run("Couldn’t list models. Check the HTTPS address, credentials, and endpoint compatibility.") {
+    fun testConnection() = run(AiStatus(R.string.ai_list_failed)) {
         if (configuration.value.kind == ProviderKind.NANO) {
             nanoAvailability.value = nano.status()
-            notice.value = nanoAvailability.value?.label
+            notice.value = nanoAvailability.value?.let { AiStatus(it.resource) }
         } else {
             discovered.value = remote.discover()
-            notice.value = "Connected. Found ${discovered.value.size} models."
+            notice.value = AiStatus(R.string.ai_found_models, discovered.value.size)
         }
     }
 
-    fun downloadNano() = run("Android could not download Gemini Nano.") {
+    fun downloadNano() = run(AiStatus(R.string.ai_nano_download_failed)) {
         nano.download()
         nanoAvailability.value = nano.status()
-        notice.value = nanoAvailability.value?.label
+        notice.value = nanoAvailability.value?.let { AiStatus(it.resource) }
     }
 
     fun select(id: Long?) {
@@ -99,13 +102,13 @@ class AiViewModel @Inject constructor(
         val question = input.trim().take(700).takeIf(String::isNotBlank) ?: return
         if (approval.value != null) return
         lastQuestion = question
-        run("LifeAI couldn’t answer. You can retry the question.") {
+        run(AiStatus(R.string.ai_answer_failed)) {
             val draft = try {
                 remote.prepare(question)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                notice.value = "The provider is unavailable. Used the offline assistant."
+                notice.value = AiStatus(R.string.ai_offline_used)
                 null
             }
             if (draft == null) saveAnswer(question, offline.answer(question), offline.providerName)
@@ -119,7 +122,7 @@ class AiViewModel @Inject constructor(
     fun answerOffline() {
         val draft = approval.value ?: return
         approval.value = null
-        run("The offline assistant couldn’t answer.") {
+        run(AiStatus(R.string.ai_offline_failed)) {
             saveAnswer(draft.question, offline.answer(draft.question), offline.providerName)
         }
     }
@@ -127,9 +130,9 @@ class AiViewModel @Inject constructor(
     fun approve() {
         val draft = approval.value ?: return
         approval.value = null
-        run("LifeAI couldn’t answer. You can retry the question.") {
+        run(AiStatus(R.string.ai_answer_failed)) {
             if (!remote.isCurrent(draft)) {
-                notice.value = "The provider changed. Ask again to review the new destination."
+                notice.value = AiStatus(R.string.ai_provider_changed)
                 return@run
             }
             val answer = try {
@@ -137,7 +140,7 @@ class AiViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                notice.value = "The selected provider couldn’t finish. Used the offline assistant."
+                notice.value = AiStatus(R.string.ai_provider_failed)
                 saveAnswer(draft.question, offline.answer(draft.question), offline.providerName)
                 return@run
             }
@@ -160,12 +163,12 @@ class AiViewModel @Inject constructor(
 
     fun rename(title: String) {
         val id = current.value ?: return
-        run("Couldn’t rename the conversation.") { history.rename(id, title) }
+        run(AiStatus(R.string.ai_rename_failed)) { history.rename(id, title) }
     }
 
     fun delete() {
         val id = current.value ?: return
-        run("Couldn’t delete the conversation.") {
+        run(AiStatus(R.string.ai_delete_failed)) {
             history.delete(id)
             current.value = null
             lastQuestion = null
@@ -176,7 +179,7 @@ class AiViewModel @Inject constructor(
         current.value = history.append(current.value, question, answer, provider)
     }
 
-    private fun run(error: String, action: suspend () -> Unit): Job? {
+    private fun run(error: AiStatus, action: suspend () -> Unit): Job? {
         if (!working.compareAndSet(false, true)) return null
         notice.value = null
         return viewModelScope.launch {

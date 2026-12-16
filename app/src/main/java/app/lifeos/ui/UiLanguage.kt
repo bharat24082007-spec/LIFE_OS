@@ -8,7 +8,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import app.lifeos.data.InterfaceLanguage
+import app.lifeos.data.AppearanceRepository
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 
 private val LocalLifeResources = compositionLocalOf<Resources?> { null }
@@ -20,6 +23,9 @@ internal fun localizedResources(context: Context, language: InterfaceLanguage): 
     return context.createConfigurationContext(copy).resources
 }
 
+internal suspend fun savedUiResources(context: Context): Resources =
+    localizedResources(context, AppearanceRepository(context).preferences.first().language)
+
 @Composable
 internal fun InterfaceStrings(language: InterfaceLanguage, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -29,7 +35,13 @@ internal fun InterfaceStrings(language: InterfaceLanguage, content: @Composable 
 }
 
 @Composable
-internal fun uiText(id: Int): String = (LocalLifeResources.current ?: LocalContext.current.resources).getString(id)
+internal fun uiResources(): Resources = LocalLifeResources.current ?: LocalResources.current
 
 @Composable
-internal fun uiLocale(): Locale = (LocalLifeResources.current ?: LocalContext.current.resources).configuration.locales[0]
+internal fun uiText(id: Int, vararg args: Any): String =
+    (LocalLifeResources.current ?: LocalResources.current).let { resources ->
+        if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
+    }
+
+@Composable
+internal fun uiLocale(): Locale = (LocalLifeResources.current ?: LocalResources.current).configuration.locales[0]

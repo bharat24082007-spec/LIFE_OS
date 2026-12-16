@@ -1,5 +1,30 @@
 # LifeOS verification
 
+## V2.1 feature freeze
+
+Android build 2.1.0 (version code 3) targets API 36 and supports API 26+. The Gradle build, unit suite and lint ran from the offline dependency cache. Android instrumentation ran on the dedicated Android 17/API 37 emulator with airplane mode enabled and no default network. It used synthetic records.
+
+| Check | Final result |
+| --- | --- |
+| Android debug and instrumentation APKs | Built and installed successfully |
+| JVM regression tests | 20 passed |
+| Offline Android instrumentation | 27 passed. The runner reported 28 tests because it included the Bridge fixture's expected assumption skip |
+| Windows TLS interoperability | 1 Android instrumentation test passed separately with an authenticated Windows fixture over ADB local forwarding |
+| Windows protocol regressions | 5 passed, including intentional connection interruption, authentication, revocation, integrity and mocked Ollama streaming |
+| Android Lint | 0 errors, 13 warnings and 1 hint. Warnings concern target API, Gradle or dependency versions. The hint concerns Compose numeric state boxing |
+| Package checks | Android debug signature and 16 KiB ZIP alignment passed. All 18 arm64/x86_64 native libraries had 16 KiB ELF load alignment. The unsigned Windows x64 executable passed its startup and TLS certificate self-test |
+
+New fixtures cover cross-language concept ranking, bounded geofence inputs, scheduled power-rule limits, encrypted V1-format restore, V2 original and record transfer, ID remapping, duplicate import and interrupted-restore cleanup. Existing coverage includes SQLCipher data migration, offline OCR and capture, regional resources, task and event flows, notification filtering, reminders, provider fallback and Windows file/clipboard exchange.
+
+An earlier UI test attempt did not reach Capture Details after a search-result click. The complete suite passed on the final build with that test included. The development emulator had an intermediate unreleased Room schema. Only synthetic app data on the dedicated test emulator was reset. The released-schema migration fixture remained in the full suite.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `0657e56085aa51bb5d76200025d8e5398ea0a0d290b347abc21d5e661e1018b9` |
+| `bridge/dist/LifeOSBridge.exe` | `8f9397b741bf46efdf0cc8f868c877c2a9242f7962962e63669730463085dd7c` |
+
+Open physical-device and live-provider checks are listed in [MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md).
+
 ## V1 checkpoint
 
 The published source checkpoint is `06c85f3`, tagged `v1-mvp-verified`. A fresh debug APK, JVM test run and Android Lint run succeeded using the Gradle wrapper in offline mode. The build ran 12 JVM tests with no failures. Lint reported 0 errors and 11 warnings. The remaining warnings concern the target API, Kotlin extension suggestions and redundant checks.

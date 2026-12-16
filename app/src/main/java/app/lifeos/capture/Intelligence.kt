@@ -88,7 +88,6 @@ object CaptureIntelligence {
     }
 }
 
-fun ftsPrefixQuery(input: String): String =
+fun ftsPrefixQuery(input: String, anyWord: Boolean = false): String =
     Regex("""[\p{L}\p{N}]+""").findAll(input.take(300)).map { it.value }
-        .take(16).joinToString(" ") { "\"$it*\"" }
-
+        .take(16).joinToString(if (anyWord) " OR " else " ") { "\"$it*\"" }

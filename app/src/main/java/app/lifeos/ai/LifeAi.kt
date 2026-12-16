@@ -48,10 +48,8 @@ class LocalMemoryRetriever @Inject constructor(
             "deadline" in lower || "commitment" in lower || "task" in lower -> emptyList()
             else -> {
                 val words = Words.findAll(lower).map { it.value }.filterNot(StopWords::contains).take(8).toList()
-                words.flatMap { word -> repository.searchCaptures(word).first().take(40) }
-                    .filter { it.deletedAt == null }.groupBy { it.id }.values
-                    .sortedWith(compareByDescending<List<CapturedItem>> { it.size }.thenByDescending { it.first().createdAt })
-                    .map { it.first() }.let { results ->
+                repository.searchCaptures(words.joinToString(" "), anyWord = true).first()
+                    .filter { it.deletedAt == null }.let { results ->
                         if ("last week" in lower) results.filter {
                             val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
                             val date = Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -71,7 +69,7 @@ class LocalMemoryRetriever @Inject constructor(
     }
 
     private companion object {
-        val Words = Regex("""[\p{L}\p{N}]{2,}""")
+        val Words = Regex("""[\p{L}\p{M}\p{N}]{2,}""")
         val StopWords = setOf(
             "what", "which", "who", "when", "where", "that", "have", "has", "how", "the", "on", "for",
             "about", "my", "me", "do", "did", "can", "is", "in", "it", "and", "of", "please", "show",
