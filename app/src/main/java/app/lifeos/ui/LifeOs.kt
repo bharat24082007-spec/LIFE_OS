@@ -1,0 +1,263 @@
+package app.lifeos.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.lifeos.capture.ImportBatch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.lifeos.data.TaskState
+
+private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
+    TODAY("today", "Today", Icons.Outlined.DateRange),
+    INBOX("inbox", "Inbox", Icons.AutoMirrored.Outlined.List),
+    MEMORY("memory", "Memory", Icons.Outlined.FavoriteBorder),
+    ACTIONS("actions", "Actions", Icons.Outlined.CheckCircle),
+    AI("ai", "AI", Icons.Outlined.Search)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+fun LifeOs(model: LifeViewModel) {
+    val display by model.display.collectAsStateWithLifecycle()
+    val captures by model.captures.collectAsStateWithLifecycle()
+    val tasks by model.tasks.collectAsStateWithLifecycle()
+    LifeTheme(display) {
+        val nav = rememberNavController()
+        val entry by nav.currentBackStackEntryAsState()
+        val route = entry?.destination?.route ?: "today"
+        val active = Destination.entries.firstOrNull { it.route == route }
+        val snackbar = remember { SnackbarHostState() }
+        val back: () -> Unit = { nav.popBackStack() }
+        val note: () -> Unit = { nav.navigate("note/new") }
+        val task: () -> Unit = { nav.navigate("task/new") }
+        var showCapture by rememberSaveable { mutableStateOf(false) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+            if (uris.isNotEmpty()) model.import(ImportBatch(files = uris, origin = "Photo Picker"))
+        }
+        val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) model.import(ImportBatch(files = uris, origin = "Files picker"))
+        }
+        if (showCapture) AlertDialog(
+            onDismissRequest = { showCapture = false },
+            title = { Text("Quick capture") },
+            text = {
+                Column {
+                    TextButton(onClick = { showCapture = false; note() }) { Text("Write a note") }
+                    TextButton(onClick = {
+                        showCapture = false
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) { Text("Import screenshots") }
+                    TextButton(onClick = {
+                        showCapture = false
+                        documentPicker.launch(arrayOf("application/pdf", "text/plain", "text/markdown", "text/csv", "audio/*"))
+                    }) { Text("Import documents or audio") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCapture = false }) { Text("Cancel") } }
+        )
+        val openCapture: (Long) -> Unit = { nav.navigate("capture/$it") }
+        val openTask: (Long) -> Unit = { nav.navigate("task/$it") }
+        fun select(destination: Destination) = nav.navigate(destination.route) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+
+        LaunchedEffect(model, nav) {
+            model.externalRoutes.collect { route -> nav.navigate(route) { launchSingleTop = true } }
+        }
+        LaunchedEffect(model) {
+            model.notices.collect { notice ->
+                val result = snackbar.showSnackbar(
+                    message = notice.text,
+                    actionLabel = notice.undoId?.let { "Undo" },
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) notice.undoId?.let { model.restore(it) }
+            }
+        }
+
+        Scaffold(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        if (active != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LifeMark()
+                                Spacer(Modifier.width(10.dp))
+                                Text("LifeOS", fontWeight = FontWeight.Bold)
+                            }
+                        } else Text(when (route) {
+                            "settings" -> "Settings"
+                            "notifications" -> "Notifications"
+                            "briefing" -> "DayBrief"
+                            "privacy" -> "Privacy Centre"
+                            "search" -> "Search"
+                            "capture/{id}" -> "Capture details"
+                            "note/{id}" -> "Note"
+                            "task/{id}" -> "Task"
+                            else -> "LifeOS"
+                        })
+                    },
+                    navigationIcon = {
+                        if (active == null) IconButton(onClick = back) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
+                        }
+                    },
+                    actions = {
+                        if (active != null) {
+                            IconButton(
+                                onClick = { nav.navigate("search") },
+                                modifier = Modifier.testTag("global-search").semantics { contentDescription = "Global search" }
+                            ) {
+                                Icon(Icons.Outlined.Search, null)
+                            }
+                            IconButton(onClick = { nav.navigate("settings") }) {
+                                Icon(Icons.Outlined.Settings, "Settings")
+                            }
+                        }
+                    }
+                )
+            },
+            bottomBar = {
+                if (active != null) NavigationBar {
+                    Destination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            modifier = Modifier.testTag(destination.route),
+                            selected = active == destination,
+                            onClick = { select(destination) },
+                            icon = { Icon(destination.icon, null) },
+                            label = { Text(destination.label) }
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                when (active) {
+                    Destination.TODAY, Destination.INBOX -> ExtendedFloatingActionButton(
+                        modifier = Modifier.testTag("capture").semantics { contentDescription = "Capture" }, onClick = { showCapture = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Capture") }
+                    )
+                    Destination.ACTIONS -> ExtendedFloatingActionButton(
+                        modifier = Modifier.testTag("new-task").semantics { contentDescription = "New task" }, onClick = task, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New task") }
+                    )
+                    else -> Unit
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) }
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+                NavHost(nav, startDestination = "today", modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                    composable("today") {
+                        TodayScreen(captures, tasks, openCapture, openTask,
+                            { select(Destination.ACTIONS) }, { select(Destination.INBOX) },
+                            { id -> model.taskState(id, TaskState.COMPLETED) },
+                            { nav.navigate("briefing") })
+                    }
+                    composable("inbox") { InboxScreen(captures, openCapture, model) }
+                    composable("memory") { MemoryScreen(captures, tasks, openCapture, openTask, model) }
+                    composable("search") { MemoryScreen(captures, tasks, openCapture, openTask, model, searchOnly = true) }
+                    composable("ai") { AiScreen(model, openCapture, openTask) }
+                    composable("actions") { ActionsScreen(tasks, openTask, model::taskState) }
+                    composable("settings") {
+                        SettingsScreen(display, model, { nav.navigate("notifications") },
+                            { nav.navigate("briefing") }, { nav.navigate("privacy") })
+                    }
+                    composable("privacy") { PrivacyScreen(model) }
+                    composable("notifications") { NotificationsScreen(captures, model, openCapture) }
+                    composable("briefing") { BriefingScreen(captures, tasks, model, openCapture, openTask) }
+                    composable("capture/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
+                        val id = checkNotNull(it.arguments).getLong("id")
+                        CaptureDetails(id, model, back) { nav.navigate("note/$id") }
+                    }
+                    composable("note/{id}") {
+                        NoteRoute(it.arguments?.getString("id")?.toLongOrNull(), model, back)
+                    }
+                    composable("task/{id}") {
+                        TaskRoute(it.arguments?.getString("id")?.toLongOrNull(), model, back, openCapture)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LifeMark() {
+    val ink = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(24.dp)) {
+        val center = Offset(size.width * .5f, size.height * .5f)
+        val shape = Path().apply {
+            moveTo(center.x, 2.dp.toPx())
+            lineTo(size.width - 2.dp.toPx(), center.y)
+            lineTo(center.x, size.height - 2.dp.toPx())
+            lineTo(2.dp.toPx(), center.y)
+            close()
+        }
+        drawPath(shape, ink, style = Stroke(width = 1.8.dp.toPx()))
+        drawLine(ink, Offset(center.x, 2.dp.toPx()), Offset(center.x, size.height - 2.dp.toPx()), 1.5.dp.toPx())
+        drawCircle(ink, 3.dp.toPx(), center)
+    }
+}

@@ -1,0 +1,33 @@
+package app.lifeos.data
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+val CaptureMigration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE captures ADD COLUMN kind TEXT NOT NULL DEFAULT 'NOTE'")
+        db.execSQL("ALTER TABLE captures ADD COLUMN category TEXT NOT NULL DEFAULT 'OTHER'")
+        db.execSQL("ALTER TABLE captures ADD COLUMN origin TEXT NOT NULL DEFAULT 'Manual note'")
+        db.execSQL("ALTER TABLE captures ADD COLUMN attachment TEXT")
+        db.execSQL("ALTER TABLE captures ADD COLUMN mime TEXT")
+        db.execSQL("ALTER TABLE captures ADD COLUMN fingerprint TEXT")
+        db.execSQL("ALTER TABLE captures ADD COLUMN stage TEXT NOT NULL DEFAULT 'READY'")
+        db.execSQL("ALTER TABLE captures ADD COLUMN extracted TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE captures ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE UNIQUE INDEX index_captures_fingerprint ON captures(fingerprint)")
+        db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS capture_search USING FTS4(title, body, extracted, tags, content=`captures`, tokenize=unicode61)")
+        db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS task_search USING FTS4(title, details, content=`tasks`, tokenize=unicode61)")
+        db.execSQL("INSERT INTO task_search(task_search) VALUES ('rebuild')")
+        db.execSQL("INSERT INTO capture_search(capture_search) VALUES ('rebuild')")
+    }
+}
+
+val ReminderMigration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS reminders (
+            taskId INTEGER NOT NULL PRIMARY KEY, nextAt INTEGER, everyDays INTEGER NOT NULL,
+            lastFired INTEGER, snoozeAt INTEGER,
+            FOREIGN KEY(taskId) REFERENCES tasks(id) ON UPDATE NO ACTION ON DELETE CASCADE
+        )""")
+    }
+}

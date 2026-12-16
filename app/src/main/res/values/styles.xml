@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.LifeOS" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="Theme.LifeOS.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#181528</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_lifeos</item>
+        <item name="postSplashScreenTheme">@style/Theme.LifeOS</item>
+    </style>
+</resources>

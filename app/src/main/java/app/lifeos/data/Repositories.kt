@@ -1,0 +1,203 @@
+package app.lifeos.data
+
+import android.content.Context
+import app.lifeos.privacy.EncryptedDatabaseFactory
+import app.lifeos.capture.CaptureIntelligence
+import app.lifeos.capture.ftsPrefixQuery
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.withContext
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Room
+import androidx.room.withTransaction
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.io.IOException
+import java.time.Clock
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DataModule {
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): LifeDatabase =
+        Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
+            .openHelperFactory(EncryptedDatabaseFactory(context))
+            .addMigrations(CaptureMigration, ReminderMigration)
+            .build()
+
+    @Provides
+    fun clock(): Clock = Clock.systemUTC()
+}
+
+@Singleton
+class LifeRepository @Inject constructor(
+    private val database: LifeDatabase,
+    private val clock: Clock,
+    @ApplicationContext private val context: Context
+) {
+    private val captureDao = database.captures()
+    private val taskDao = database.tasks()
+
+    val captures = captureDao.observeAll()
+    val tasks = taskDao.observeAll()
+
+    fun capture(id: Long) = captureDao.observe(id)
+    fun task(id: Long) = taskDao.observe(id)
+
+    suspend fun saveNote(id: Long?, title: String, body: String): Long {
+        val cleanBody = body.trim()
+        val cleanTitle = title.trim().ifEmpty { cleanBody.lineSequence().first().take(120) }
+        require(cleanTitle.isNotBlank() && cleanTitle.length <= 120 && cleanBody.length <= 20_000)
+        val now = clock.millis()
+        return database.withTransaction {
+            val saved = if (id == null) {
+                val info = CaptureIntelligence.inspect(cleanTitle + "\n" + cleanBody)
+                captureDao.insert(CapturedItem(title = cleanTitle, body = cleanBody, createdAt = now, category = info.category))
+            } else {
+                captureDao.edit(id, cleanTitle, cleanBody, now)
+                id
+            }
+            createSuggestion(saved, cleanTitle + "\n" + cleanBody)
+            saved
+        }
+    }
+
+    suspend fun toggleFavorite(id: Long) = captureDao.toggleFavorite(id)
+    suspend fun setArchived(id: Long, archived: Boolean) = captureDao.setArchived(id, archived)
+    suspend fun trash(id: Long) = captureDao.setDeleted(id, clock.millis())
+    suspend fun restore(id: Long) = captureDao.setDeleted(id, null)
+    suspend fun purge(id: Long) = withContext(Dispatchers.IO) {
+        val key = database.withTransaction {
+            val item = captureDao.get(id)?.takeIf { it.deletedAt != null } ?: return@withTransaction null
+            captureDao.purge(id)
+            item.attachment
+        }
+        key?.let { File(File(context.filesDir, "captures"), it).delete() }
+        Unit
+    }
+
+    suspend fun getCapture(id: Long) = captureDao.get(id)
+    suspend fun pendingImports() = captureDao.pendingImports()
+    suspend fun retryImport(id: Long) = captureDao.retry(id) > 0
+
+    fun searchCaptures(query: String) = ftsPrefixQuery(query).let {
+        if (it.isEmpty()) flowOf(emptyList()) else captureDao.search(it)
+    }
+
+    fun searchTasks(query: String) = ftsPrefixQuery(query).let {
+        if (it.isEmpty()) flowOf(emptyList()) else taskDao.search(it)
+    }
+
+    suspend fun setTags(id: Long, input: String) {
+        val tags = input.split(',').map { it.trim().take(35) }.filter(String::isNotBlank)
+            .distinctBy { it.lowercase() }.take(12).joinToString(", ")
+        captureDao.setTags(id, tags)
+    }
+
+    suspend fun importCapture(item: CapturedItem): Long = database.withTransaction {
+        val info = CaptureIntelligence.inspect(item.body)
+        val id = captureDao.insert(item.copy(category = info.category))
+        if (id > 0 && item.stage == ProcessingStage.READY) createSuggestion(id, item.body)
+        id
+    }
+
+    suspend fun finishImport(id: Long, text: String) = database.withTransaction {
+        val item = captureDao.get(id) ?: return@withTransaction
+        val info = CaptureIntelligence.inspect(text)
+        captureDao.finish(id, ProcessingStage.READY, text, info.category)
+        if (item.deletedAt == null) createSuggestion(id, text)
+    }
+
+    suspend fun failImport(id: Long) {
+        val item = captureDao.get(id) ?: return
+        captureDao.finish(id, ProcessingStage.FAILED, "", item.category)
+    }
+
+    private suspend fun createSuggestion(id: Long, text: String) {
+        val action = CaptureIntelligence.inspect(text).action ?: return
+        if (taskDao.candidates(id, action.statement).isNotEmpty()) return
+        val review = if (action.reviewDate) "Check the source for the deadline." else ""
+        taskDao.insert(Task(
+            title = action.statement, details = review, createdAt = clock.millis(),
+            sourceId = id, dueDay = action.dueDay, state = TaskState.SUGGESTED
+        ))
+    }
+
+    suspend fun saveTask(id: Long?, title: String, details: String, dueDate: String, priority: Priority): Long {
+        val cleanTitle = title.trim()
+        val cleanDetails = details.trim()
+        require(cleanTitle.isNotBlank() && cleanTitle.length <= 120 && cleanDetails.length <= 5_000)
+        val dueDay = parseDueDay(dueDate)
+        if (id == null) {
+            return taskDao.insert(Task(
+                title = cleanTitle, details = cleanDetails, createdAt = clock.millis(),
+                dueDay = dueDay, priority = priority
+            ))
+        }
+        taskDao.edit(id, cleanTitle, cleanDetails, dueDay, priority)
+        return id
+    }
+
+    suspend fun confirmSuggestion(id: Long, title: String, details: String, date: String, priority: Priority) =
+        database.withTransaction {
+            val current = taskDao.get(id)
+            if (current?.state == TaskState.SUGGESTED) {
+                saveTask(id, title, details, date, priority)
+                taskDao.setState(id, TaskState.PENDING, null)
+            }
+        }
+
+    suspend fun setState(id: Long, state: TaskState) = database.withTransaction {
+        taskDao.setState(id, state, clock.millis().takeIf { state == TaskState.COMPLETED })
+    }
+}
+
+internal fun parseDueDay(value: String): Long? {
+    val clean = value.trim()
+    if (clean.isEmpty()) return null
+    return try {
+        LocalDate.parse(clean).takeIf { it.year in 1..9999 }?.toEpochDay()
+            ?: throw IllegalArgumentException("Enter a date as YYYY-MM-DD.")
+    } catch (_: DateTimeParseException) {
+        throw IllegalArgumentException("Enter a date as YYYY-MM-DD.")
+    }
+}
+
+enum class Appearance(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+
+private val Context.settings by preferencesDataStore(name = "appearance")
+
+@Singleton
+class AppearanceRepository @Inject constructor(@ApplicationContext context: Context) {
+    private val settings = context.settings
+    private val appearance = stringPreferencesKey("appearance")
+    private val dynamic = booleanPreferencesKey("dynamic_color")
+
+    val preferences = settings.data.catch {
+        if (it is IOException) emit(emptyPreferences()) else throw it
+    }.map {
+        Appearance.entries.firstOrNull { mode -> mode.name == it[appearance] }?.let { mode ->
+            DisplayPreferences(mode, it[dynamic] ?: false)
+        } ?: DisplayPreferences(dynamic = it[dynamic] ?: false)
+    }
+
+    suspend fun setAppearance(mode: Appearance) { settings.edit { it[appearance] = mode.name } }
+    suspend fun setDynamic(enabled: Boolean) { settings.edit { it[dynamic] = enabled } }
+}
+
+data class DisplayPreferences(val appearance: Appearance = Appearance.SYSTEM, val dynamic: Boolean = false)

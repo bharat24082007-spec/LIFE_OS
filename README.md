@@ -1,0 +1,33 @@
+# LifeOS
+
+*Your life, intelligently connected.*
+
+LifeOS is a local-first Android app for saving information, finding it later, and turning it into tasks. It runs without an account, backend, or AI key. The current build uses Kotlin, Compose Material 3, Hilt, Room, SQLCipher, and Android Keystore.
+
+## Install
+
+Use the debug APK at `app/build/outputs/apk/debug/app-debug.apk` on Android 8.0 (API 26) or later. With Android Platform Tools and USB debugging enabled, you can install it with:
+
+```text
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Use
+
+- From Today or Inbox, tap **Capture** to write a note, select screenshots, or import a document or an audio file. LifeOS also appears in Android’s share menu for supported content.
+- Use **Memory** or global search to find captures and tasks, including screenshot text. Review suggestions in **Actions**, where you can confirm them, change due dates, or schedule reminders.
+- In **Settings**, open **NotifyIQ and app allowlist** to grant Android notification access and select apps. LifeOS begins with an empty allowlist. Open **DayBrief schedule** to choose when morning and evening summaries appear.
+- Ask **AI** about your saved information. The offline provider can link answers back to the original captures and tasks.
+- In **Privacy Centre**, enable the app lock, set retention, export a ZIP of saved data, or delete it. The ZIP is unencrypted. App-private original attachments rely on Android device storage protections, while the database uses app-level encryption.
+
+## Build and test
+
+Install Android Studio, Android SDK Platform 37, SDK Build Tools 36.0.0, and Platform Tools. Use a JDK supported by Gradle 9.7.1, such as JDK 17 or 25. Set `JAVA_HOME` and `ANDROID_HOME`, or let Android Studio configure the SDK path in `local.properties`. The first build needs network access for Gradle and dependencies.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
+.\gradlew.bat :app:connectedDebugAndroidTest
+```
+
+Use `./gradlew` on macOS or Linux. Run connected tests against a dedicated emulator or test phone. The connected test suite uses synthetic records and Android test instrumentation. See [ROADMAP.md](ROADMAP.md) for verification and remaining limitations.
+
