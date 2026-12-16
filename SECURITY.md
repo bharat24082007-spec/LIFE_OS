@@ -10,4 +10,6 @@ Original attachment records use AES-256-GCM with Android Keystore and a per-file
 
 The Telugu OCR model is from [Tesseract tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0). The pinned model SHA-256 is `d10691fddd5b67802e1c12800ebb321d3b8bcd8d24a2ac3ff206f93188c04ab5`. Its license is packaged as an app asset.
 
+Bridge authorizes transfers over pinned HTTPS. Windows issues a one-use random pairing payload and a separate revocable device token. Both apps bound transfer sizes and check SHA-256 before saving files. Windows rejects traversal and reserved filenames. Local-network availability depends on Windows Firewall and network configuration.
+
 Report a vulnerability using a private GitHub security advisory if available. Avoid including real personal captures, API keys or unredacted logs.

@@ -1,6 +1,8 @@
 package app.lifeos.ai
 
 import app.lifeos.data.CaptureKind
+import app.lifeos.planning.EventStore
+import app.lifeos.planning.LifeEvent
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,9 +19,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 
-data class Reference(val id: Long, val title: String, val task: Boolean)
+data class Reference(val id: Long, val title: String, val task: Boolean, val event: Boolean = false)
 data class AiResponse(val answer: String, val references: List<Reference> = emptyList())
-data class AiGrounding(val captures: List<CapturedItem>, val tasks: List<Task>, val today: Long)
+data class AiGrounding(val captures: List<CapturedItem>, val tasks: List<Task>, val today: Long, val events: List<LifeEvent> = emptyList())
 
 interface AiProvider {
     val name: String
@@ -33,7 +35,8 @@ interface MemoryRetriever {
 @Singleton
 class LocalMemoryRetriever @Inject constructor(
     private val repository: LifeRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    private val eventStore: EventStore
 ) : MemoryRetriever {
     override suspend fun retrieve(question: String): AiGrounding {
         val lower = question.lowercase()
@@ -57,7 +60,14 @@ class LocalMemoryRetriever @Inject constructor(
                     }
             }
         }
-        return AiGrounding(captures.take(12), tasks, today.toEpochDay())
+        val events = if ("event" in lower || "schedule" in lower) {
+            val lowerBound = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val upperBound = today.plusDays(if ("today" in lower) 1 else if ("tomorrow" in lower) 2 else 14)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val from = if ("tomorrow" in lower) today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() else lowerBound
+            eventStore.records.first().filter { it.end > from && it.start < upperBound }.take(10)
+        } else emptyList()
+        return AiGrounding(captures.take(12), tasks, today.toEpochDay(), events)
     }
 
     private companion object {
@@ -76,6 +86,16 @@ class RuleBasedProvider @Inject constructor() : AiProvider {
 
     override suspend fun answer(question: String, grounding: AiGrounding): AiResponse {
         val query = question.lowercase()
+        if ("event" in query || ("schedule" in query && "task" !in query)) {
+            val events = grounding.events
+            if (events.isEmpty()) return AiResponse("I found no matching events in your schedule.")
+            val answer = events.joinToString("\n") {
+                val whenAt = Instant.ofEpochMilli(it.start).atZone(ZoneId.systemDefault())
+                    .format(app.lifeos.planning.EventDateFormat)
+                "• ${it.title} · $whenAt"
+            }
+            return AiResponse(answer, events.map { Reference(it.id, it.title, false, event = true) })
+        }
         val open = grounding.tasks.filter { it.state == TaskState.PENDING || it.state == TaskState.IN_PROGRESS }
         if ("deadline" in query || "commitment" in query || "task" in query || "prioritize" in query) {
             val relevant = if ("commitment" in query) open.filter { it.commitment != null } else open

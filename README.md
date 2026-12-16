@@ -2,7 +2,7 @@
 
 *Your life, intelligently connected.*
 
-LifeOS is a local-first Android app for saving information, finding it later, and turning it into tasks. It runs without an account, backend, or AI key. The current build uses Kotlin, Compose Material 3, Hilt, Room, SQLCipher, and Android Keystore.
+LifeOS V2 is a local-first Android app for saving information, finding it later, and turning it into tasks. It runs without an account, backend, or AI key. The current build uses Kotlin, Compose Material 3, Hilt, Room, SQLCipher, and Android Keystore.
 
 ## Install
 
@@ -20,7 +20,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Ask **AI** about saved information. The offline provider links answers to original captures and tasks. V2 can also use OpenAI, Gemini, OpenAI-compatible services or an HTTPS-protected Ollama endpoint. Select the provider in **AI settings**, save its credentials, test the saved connection, and select a model. Review the exact request before sending personal context.
 - Choose English, Hindi or Telugu OCR in **Settings** before importing screenshots and scanned PDFs. Connected tests verify synthetic text in all three. Existing captures keep their originals.
 - Filter **Memory** by date, capture type, category, source or tag. Open a capture to review and connect related memories. Filter **Actions** to review commitments.
-- Open **Plan** from Today for due-date groups and priority ordering. Open AutoLife from Plan to create and test rules. Launcher widgets expose summary counts and quick actions.
+- Open **Plan** from Today for due-date groups, task priorities and events. LifeOS detects event overlaps when you save. Open AutoLife from Plan to create and test rules. Launcher widgets expose summary counts and quick actions.
+- Quick Capture can photograph a document, record a voice note, or import screenshots and files. Capture scans supported QR/barcodes into searchable text and leaves any links unopened.
+- Use **Windows Bridge** in Settings to pair and transfer files, links and clipboard text. Set up both sides with the [Windows companion guide](bridge/README.md).
 - In **Privacy Centre**, enable app lock, manage retention, export or restore a password-protected capture and task backup, export a plain ZIP, or delete saved data. LifeOS encrypts its database and original attachments at the app level.
 
 ## Build and test

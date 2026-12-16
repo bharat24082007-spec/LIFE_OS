@@ -40,7 +40,7 @@ import app.lifeos.data.Priority
 
 @Composable
 fun AiScreen(
-    ai: AiViewModel, life: LifeViewModel, openCapture: (Long) -> Unit, openTask: (Long) -> Unit, configure: () -> Unit
+    ai: AiViewModel, life: LifeViewModel, openCapture: (Long) -> Unit, openTask: (Long) -> Unit, openEvent: (Long) -> Unit, configure: () -> Unit
 ) {
     var question by rememberSaveable { mutableStateOf("") }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
@@ -105,7 +105,11 @@ fun AiScreen(
                 Text(turn.answer)
                 turn.references().forEach { reference ->
                     TextButton(onClick = {
-                        if (reference.task) openTask(reference.id) else openCapture(reference.id)
+                        when {
+                            reference.event -> openEvent(reference.id)
+                            reference.task -> openTask(reference.id)
+                            else -> openCapture(reference.id)
+                        }
                     }) { Text(reference.title) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -194,7 +198,7 @@ fun AiSettingsScreen(ai: AiViewModel) {
             }
         }
         if (kind != ProviderKind.OFFLINE) {
-            item {
+            if (kind != ProviderKind.BRIDGE) item {
                 OutlinedTextField(url, { url = it.take(280) }, Modifier.fillMaxWidth(), enabled = !kind.fixedUrl && !busy,
                     label = { Text("HTTPS base URL") }, singleLine = true)
             }
@@ -202,7 +206,7 @@ fun AiSettingsScreen(ai: AiViewModel) {
                 OutlinedTextField(model, { model = it.take(180) }, Modifier.fillMaxWidth(),
                     label = { Text("Model ID") }, singleLine = true)
             }
-            item {
+            if (kind != ProviderKind.BRIDGE) item {
                 OutlinedTextField(key, { key = it.take(512) }, Modifier.fillMaxWidth(), label = {
                     Text(if (kind == saved.kind && saved.hasKey && !clear) "API key saved" else "API key")
                 }, visualTransformation = PasswordVisualTransformation(), singleLine = true)

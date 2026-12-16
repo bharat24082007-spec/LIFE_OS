@@ -95,6 +95,23 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
         val note: () -> Unit = { nav.navigate("note/new") }
         val task: () -> Unit = { nav.navigate("task/new") }
         var showCapture by rememberSaveable { mutableStateOf(false) }
+        var voiceCapture by remember { mutableStateOf(false) }
+        if (voiceCapture) VoiceCapture(model) { voiceCapture = false }
+        var cameraKey by rememberSaveable { mutableStateOf<String?>(null) }
+        var cameraError by rememberSaveable { mutableStateOf(false) }
+        val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { accepted ->
+            cameraKey?.let { key ->
+                if (accepted) model.import(ImportBatch(files = listOf(model.stagedPhoto(key)), origin = "Camera", stagingKey = key))
+                else model.discardPhoto(key)
+            }
+            cameraKey = null
+        }
+        if (cameraError) AlertDialog(
+            onDismissRequest = { cameraError = false },
+            title = { Text("Camera unavailable") },
+            text = { Text("Use the system photo picker to import an existing image.") },
+            confirmButton = { TextButton(onClick = { cameraError = false }) { Text("OK") } }
+        )
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
             if (uris.isNotEmpty()) model.import(ImportBatch(files = uris, origin = "Photo Picker"))
         }
@@ -107,6 +124,19 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
             text = {
                 Column {
                     TextButton(onClick = { showCapture = false; note() }) { Text("Write a note") }
+                    TextButton(onClick = { showCapture = false; voiceCapture = true }) { Text("Record voice note") }
+                    TextButton(onClick = {
+                        showCapture = false
+                        try {
+                            val (key, output) = model.preparePhoto()
+                            cameraKey = key
+                            camera.launch(output)
+                        } catch (_: Exception) {
+                            cameraKey?.let(model::discardPhoto)
+                            cameraKey = null
+                            cameraError = true
+                        }
+                    }) { Text("Photograph a document") }
                     TextButton(onClick = {
                         showCapture = false
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -160,11 +190,13 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
                             "ai-settings" -> "AI settings"
                             "automations" -> "Automations"
                             "planner" -> "Plan"
+                            "event/{id}/{source}" -> "Event"
                             "focus" -> "Focus"
                             "notifications" -> "Notifications"
                             "briefing" -> "DayBrief"
                             "privacy" -> "Privacy Centre"
                             "backup" -> "Encrypted backup"
+                            "bridge" -> "Bridge"
                             "search" -> "Search"
                             "capture/{id}" -> "Capture details"
                             "note/{id}" -> "Note"
@@ -229,25 +261,31 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
                     composable("inbox") { InboxScreen(captures, openCapture, model) }
                     composable("memory") { MemoryScreen(captures, tasks, openCapture, openTask, model) }
                     composable("search") { MemoryScreen(captures, tasks, openCapture, openTask, model, searchOnly = true) }
-                    composable("ai") { AiScreen(ai, model, openCapture, openTask) { nav.navigate("ai-settings") } }
+                    composable("ai") { AiScreen(ai, model, openCapture, openTask, { id -> nav.navigate("event/$id/none") }) { nav.navigate("ai-settings") } }
                     composable("ai-settings") { AiSettingsScreen(ai) }
                     composable("automations") { AutomationScreen(automation) }
                     composable("planner") {
-                        PlannerScreen(model, openTask, { nav.navigate("focus") }, { nav.navigate("automations") })
+                        PlannerScreen(model, openTask, { nav.navigate("focus") }, { nav.navigate("automations") },
+                            { id -> nav.navigate("event/${id ?: "new"}/none") })
                     }
                     composable("focus") { FocusScreen(model) }
+                    composable("event/{id}/{source}") {
+                        EventScreen(it.arguments?.getString("id")?.toLongOrNull(),
+                            it.arguments?.getString("source")?.toLongOrNull(), model, back, openCapture)
+                    }
                     composable("actions") { ActionsScreen(tasks, openTask, model::taskState) }
                     composable("settings") {
                         SettingsScreen(display, model, { nav.navigate("planner") }, { nav.navigate("notifications") },
-                            { nav.navigate("briefing") }, { nav.navigate("privacy") })
+                            { nav.navigate("briefing") }, { nav.navigate("privacy") }, { nav.navigate("bridge") })
                     }
                     composable("privacy") { PrivacyScreen(model, ai::reset) { nav.navigate("backup") } }
                     composable("backup") { BackupScreen(model) }
+                    composable("bridge") { BridgeScreen(model.bridgeClient) }
                     composable("notifications") { NotificationsScreen(captures, model, openCapture) }
-                    composable("briefing") { BriefingScreen(captures, tasks, model, openCapture, openTask) }
+                    composable("briefing") { BriefingScreen(captures, tasks, model, openCapture, openTask) { id -> nav.navigate("event/$id/none") } }
                     composable("capture/{id}", listOf(navArgument("id") { type = NavType.LongType })) {
                         val id = checkNotNull(it.arguments).getLong("id")
-                        CaptureDetails(id, model, back, openCapture) { nav.navigate("note/$id") }
+                        CaptureDetails(id, model, back, openCapture, { nav.navigate("event/new/$id") }) { nav.navigate("note/$id") }
                     }
                     composable("note/{id}") {
                         NoteRoute(it.arguments?.getString("id")?.toLongOrNull(), model, back)

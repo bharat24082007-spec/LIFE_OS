@@ -54,7 +54,7 @@ class VaultTest {
         val repository = LifeRepository(origin, clock, context)
         val files = ImportManager(context, repository, clock, vault)
         val store = PrivacyStore(context, origin, files, ReminderScheduler(context, origin),
-            DayBriefScheduler(context, repository), NotificationSettings(context), clock, ProviderSettingsStore(context))
+            DayBriefScheduler(context, repository, app.lifeos.planning.EventStore(origin, clock)), NotificationSettings(context), clock, ProviderSettingsStore(context))
         val output = files.file(UUID.randomUUID().toString())
         val uri = files.stagingUri(output.name)
         val password = "synthetic backup only".toCharArray()

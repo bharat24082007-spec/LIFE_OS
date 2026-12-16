@@ -5,6 +5,8 @@ import app.lifeos.ai.AiConversation
 import app.lifeos.automation.AutomationDao
 import app.lifeos.automation.AutomationRule
 import app.lifeos.automation.AutomationRun
+import app.lifeos.planning.EventDao
+import app.lifeos.planning.LifeEvent
 import app.lifeos.ai.AiTurn
 import app.lifeos.ai.ConversationDao
 import androidx.room.Dao
@@ -237,7 +239,7 @@ interface MemoryLinkDao {
 }
 
 @Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class,
-    AiConversation::class, AiTurn::class, MemoryLink::class, AutomationRule::class, AutomationRun::class], version = 6, exportSchema = true)
+    AiConversation::class, AiTurn::class, MemoryLink::class, AutomationRule::class, AutomationRun::class, LifeEvent::class], version = 7, exportSchema = true)
 abstract class LifeDatabase : RoomDatabase() {
     abstract fun captures(): CaptureDao
     abstract fun tasks(): TaskDao
@@ -245,4 +247,5 @@ abstract class LifeDatabase : RoomDatabase() {
     abstract fun conversations(): ConversationDao
     abstract fun memoryLinks(): MemoryLinkDao
     abstract fun automations(): AutomationDao
+    abstract fun events(): EventDao
 }

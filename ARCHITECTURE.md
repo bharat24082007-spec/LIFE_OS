@@ -6,4 +6,6 @@ The capture pipeline copies bounded user-selected inputs into app-private storag
 
 LifeAI separates local retrieval, offline responses, network transport, encrypted provider settings and conversation persistence. The network provider receives only reviewed request context. Settings and keys are scoped to the selected destination. The app always offers deterministic offline answers.
 
-Windows development has a separate boundary in the roadmap. Android build dependencies stay independent of Windows tooling.
+Bridge has an Android client and a separate native Tk companion. The transfer service pins the Windows TLS certificate, issues an expiring single-use pairing code, and authorizes the paired device with a separately generated token. The Ollama proxy uses Windows loopback and launches only on user-enabled routes. Windows tooling is independent of the Android build.
+
+Planning stores event intervals in UTC and enforces source relationships using Room. It checks overlaps before user confirmation. AutoLife writes suggestions and execution history in one transaction and deduplicates repeated events by rule and event key.

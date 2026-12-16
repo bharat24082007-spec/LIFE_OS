@@ -39,11 +39,12 @@ private const val CAP = 36 * 1024 * 1024
 private const val ITERATIONS = 600_000
 private val Signature = "LIFEOSB1".encodeToByteArray()
 
-data class RestorePreview(val captures: Int, val tasks: Int, val attachments: Int)
-data class RestoreResult(val captures: Int, val tasks: Int, val duplicates: Int)
+data class RestorePreview(val captures: Int, val tasks: Int, val attachments: Int, val events: Int)
+data class RestoreResult(val captures: Int, val tasks: Int, val duplicates: Int, val events: Int)
 
 class RestoreDraft internal constructor(internal val records: JSONObject, internal val files: Map<String, ByteArray>) {
-    val preview get() = RestorePreview(records.getJSONArray("captures").length(), records.getJSONArray("tasks").length(), files.size)
+    val preview get() = RestorePreview(records.getJSONArray("captures").length(), records.getJSONArray("tasks").length(), files.size,
+        records.optJSONArray("events")?.length() ?: 0)
     internal fun clear() { files.values.forEach { it.fill(0) } }
 }
 
@@ -148,7 +149,23 @@ class PortableBackup @Inject constructor(
                     ))
                     tasks++
                 }
-                RestoreResult(captures, tasks, duplicates)
+                val eventKeys = db.events().observe().first().map { Triple(it.title, it.start, it.end) }.toMutableSet()
+                var events = 0
+                for (row in objects(draft.records.optJSONArray("events") ?: JSONArray())) {
+                    val title = row.getString("title").take(120)
+                    val start = row.getLong("start")
+                    val end = row.getLong("end")
+                    require(title.isNotBlank() && end > start)
+                    if (!eventKeys.add(Triple(title, start, end))) {
+                        duplicates++
+                        continue
+                    }
+                    db.events().add(app.lifeos.planning.LifeEvent(title = title, start = start, end = end,
+                        notes = row.getString("notes").take(2000), createdAt = row.getLong("createdAt"),
+                        sourceId = row.longOrNull("sourceId")?.let(links::get)))
+                    events++
+                }
+                RestoreResult(captures, tasks, duplicates, events)
             }
             draft.clear()
             restored
@@ -210,7 +227,7 @@ private fun inspect(plaintext: ByteArray): RestoreDraft {
     require(root.getInt("formatVersion") == 1) { "Backup schema is unsupported" }
     val captures = objects(root.getJSONArray("captures"))
     val tasks = objects(root.getJSONArray("tasks"))
-    require(captures.size <= 20_000 && tasks.size <= 20_000)
+    require(captures.size <= 20_000 && tasks.size <= 20_000 && (root.optJSONArray("events")?.length() ?: 0) <= 20_000)
     require(captures.map { it.getLong("id") }.toSet().size == captures.size)
     require(tasks.map { it.getLong("id") }.toSet().size == tasks.size)
     require(captures.all { row ->

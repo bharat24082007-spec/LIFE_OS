@@ -92,6 +92,7 @@ class PrivacyStore @Inject constructor(
             val attachments = db.captures().attachmentsBefore(Long.MAX_VALUE)
             db.conversations().deleteAll()
             db.automations().deleteAll()
+            db.events().deleteAll()
             db.tasks().deleteAll()
             db.captures().deleteBefore(Long.MAX_VALUE)
             scheduled to attachments
@@ -111,6 +112,7 @@ class PrivacyStore @Inject constructor(
             Triple(db.captures().observeAll().first(), db.tasks().observeAll().first(), db.reminders().all())
         }
         val (captures, tasks, schedules) = snapshot
+        val events = db.events().observe().first()
         val records = JSONObject().apply {
             put("formatVersion", 1)
             put("exportedAt", clock.instant().toString())
@@ -147,6 +149,10 @@ class PrivacyStore @Inject constructor(
                     put("priority", task.priority.name)
                     put("commitment", task.commitment?.name ?: JSONObject.NULL)
                 }
+            }))
+            put("events", JSONArray(events.map { event ->
+                JSONObject().put("id", event.id).put("title", event.title).put("start", event.start).put("end", event.end)
+                    .put("notes", event.notes).put("createdAt", event.createdAt).put("sourceId", event.sourceId ?: JSONObject.NULL)
             }))
             put("reminders", JSONArray(schedules.map { reminder ->
                 JSONObject().apply {

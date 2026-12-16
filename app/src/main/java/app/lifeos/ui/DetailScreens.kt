@@ -85,7 +85,7 @@ private fun NoteEditor(note: CapturedItem?, model: LifeViewModel, back: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, openCapture: (Long) -> Unit, edit: () -> Unit) {
+fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, openCapture: (Long) -> Unit, newEvent: () -> Unit, edit: () -> Unit) {
     val related by remember(id, model) { model.memoryConnections(id) }.collectAsStateWithLifecycle(MemoryConnections())
     var approveLink by rememberSaveable { mutableStateOf<Long?>(null) }
     ObserveRecord(remember(id, model) { model.capture(id) }, "Capture unavailable") { note ->
@@ -141,6 +141,7 @@ fun CaptureDetails(id: Long, model: LifeViewModel, back: () -> Unit, openCapture
                     TextButton(onClick = { confirm = true }) { Text("Delete permanently") }
                 } else {
                     if (note.kind == CaptureKind.NOTE) Button(onClick = edit) { Text("Edit note") }
+                    TextButton(onClick = newEvent) { Text("Draft event") }
                     FilledTonalButton(onClick = { editTags = true }) { Text("Edit tags") }
                     FilledTonalButton(onClick = { model.favorite(id) }) {
                         Text(if (note.favorite) "Remove favorite" else "Favorite")

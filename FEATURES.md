@@ -12,4 +12,6 @@
 | AutoLife rules and execution history | Implemented and automatically verified for capture rules and duplicate suppression |
 | Planner, focus timer and launcher widgets | Implemented. Widget pinning and appearance need launcher checks |
 | Encrypted originals and portable capture/task backups | Implemented and automatically verified with migration, restore and tamper fixtures |
-| Android on-device language-model runtime and full Windows integration | Open in the V2 roadmap |
+| Windows Bridge and guarded Ollama proxy | Implemented. TLS, replay, revoke and file transfer fixtures passed. Live Ollama requires a local server and model |
+| Events, conflict review, camera, barcodes, PDF text and voice recording | Implemented. Camera and real microphone input require physical-device verification |
+| Android on-device language-model runtime and semantic embeddings | Open in the V2 roadmap |

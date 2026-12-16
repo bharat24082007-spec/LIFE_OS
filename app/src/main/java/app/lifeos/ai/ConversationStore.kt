@@ -35,7 +35,7 @@ data class AiTurn(
         val list = JSONArray(citations)
         (0 until minOf(list.length(), 24)).map { index ->
             val item = list.getJSONObject(index)
-            Reference(item.getLong("id"), item.getString("title"), item.getBoolean("task"))
+            Reference(item.getLong("id"), item.getString("title"), item.getBoolean("task"), item.optBoolean("event"))
         }
     }.getOrDefault(emptyList())
 }
@@ -80,7 +80,7 @@ class ConversationStore @Inject constructor(private val database: LifeDatabase, 
                 title = question.lineSequence().first().take(80), updatedAt = at
             ))
             val references = JSONArray(response.references.map {
-                JSONObject().put("id", it.id).put("title", it.title).put("task", it.task)
+                JSONObject().put("id", it.id).put("title", it.title).put("task", it.task).put("event", it.event)
             })
             dao.add(AiTurn(conversationId = target, question = question, answer = response.answer, citations = references.toString(), provider = provider))
             dao.touch(target, at)

@@ -84,7 +84,7 @@ fun BackupScreen(model: LifeViewModel) {
         AlertDialog(
             onDismissRequest = model::discardRestore,
             title = { Text("Restore into LifeOS?") },
-            text = { Text("${data.captures} captures · ${data.tasks} tasks · ${data.attachments} attachments. Duplicates will be skipped.") },
+            text = { Text("${data.captures} captures · ${data.tasks} tasks · ${data.events} events · ${data.attachments} attachments. Duplicates will be skipped.") },
             confirmButton = { TextButton(enabled = !working, onClick = { model.restoreBackup() }) { Text("Restore") } },
             dismissButton = { TextButton(enabled = !working, onClick = model::discardRestore) { Text("Cancel") } }
         )

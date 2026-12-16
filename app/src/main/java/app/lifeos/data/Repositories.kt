@@ -8,6 +8,7 @@ import app.lifeos.capture.CommitmentDetector
 import app.lifeos.capture.CommitmentKind
 import app.lifeos.memory.MemorySignals
 import java.time.Instant
+import java.text.Normalizer
 import java.time.ZoneId
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -45,7 +46,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): LifeDatabase =
         Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
             .openHelperFactory(EncryptedDatabaseFactory(context))
-            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration, AutomationMigration)
+            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration, AutomationMigration, EventMigration)
             .build()
 
     @Provides
@@ -128,12 +129,34 @@ class LifeRepository @Inject constructor(
     suspend fun attachmentKeys() = captureDao.attachmentsBefore(Long.MAX_VALUE)
     suspend fun retryImport(id: Long) = captureDao.retry(id) > 0
 
-    fun searchCaptures(query: String) = ftsPrefixQuery(query).let {
-        if (it.isEmpty()) flowOf(emptyList()) else captureDao.search(it)
+    fun searchCaptures(query: String): kotlinx.coroutines.flow.Flow<List<CapturedItem>> {
+        val phrase = ftsPrefixQuery(query)
+        if (phrase.isEmpty()) return flowOf(emptyList())
+        val indexed = captureDao.search(phrase)
+        if (!regional(query)) return indexed
+        return combine(indexed, captures) { hits, items ->
+            (hits + items.asSequence().take(1000).filter {
+                regionalMatch(query, it.title, it.body, it.extracted, it.tags)
+            }.take(100)).distinctBy { it.id }
+        }.flowOn(Dispatchers.Default)
     }
 
-    fun searchTasks(query: String) = ftsPrefixQuery(query).let {
-        if (it.isEmpty()) flowOf(emptyList()) else taskDao.search(it)
+    fun searchTasks(query: String): kotlinx.coroutines.flow.Flow<List<Task>> {
+        val phrase = ftsPrefixQuery(query)
+        if (phrase.isEmpty()) return flowOf(emptyList())
+        val indexed = taskDao.search(phrase)
+        if (!regional(query)) return indexed
+        return combine(indexed, tasks) { hits, items ->
+            (hits + items.asSequence().take(1000).filter { regionalMatch(query, it.title, it.details) }.take(100))
+                .distinctBy { it.id }
+        }.flowOn(Dispatchers.Default)
+    }
+
+    private fun regional(query: String): Boolean = query.any { it in '\u0900'..'\u097f' || it in '\u0c00'..'\u0c7f' }
+
+    private fun regionalMatch(query: String, vararg values: String): Boolean {
+        val needle = Normalizer.normalize(query.trim().take(300), Normalizer.Form.NFC)
+        return values.any { Normalizer.normalize(it, Normalizer.Form.NFC).contains(needle, ignoreCase = true) }
     }
 
     suspend fun setTags(id: Long, input: String) {

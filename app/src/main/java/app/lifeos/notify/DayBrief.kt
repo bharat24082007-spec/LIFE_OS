@@ -13,6 +13,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.lifeos.MainActivity
 import app.lifeos.data.CaptureKind
+import app.lifeos.planning.EventStore
+import app.lifeos.planning.LifeEvent
 import app.lifeos.data.CapturedItem
 import app.lifeos.data.LifeRepository
 import app.lifeos.data.Task
@@ -40,10 +42,11 @@ data class BriefPreferences(val morning: Int = -1, val evening: Int = -1) {
     operator fun get(slot: BriefSlot): Int = if (slot == BriefSlot.MORNING) morning else evening
 }
 
-data class BriefSummary(val text: String, val tasks: List<Task>, val captures: List<CapturedItem>)
+data class BriefSummary(val text: String, val tasks: List<Task>, val captures: List<CapturedItem>, val events: List<LifeEvent> = emptyList())
 
 object BriefComposer {
-    fun compose(slot: BriefSlot, tasks: List<Task>, captures: List<CapturedItem>, now: ZonedDateTime): BriefSummary {
+    fun compose(slot: BriefSlot, tasks: List<Task>, captures: List<CapturedItem>, now: ZonedDateTime,
+        events: List<LifeEvent> = emptyList()): BriefSummary {
         val day = now.toLocalDate().toEpochDay()
         val open = tasks.filter { it.state == TaskState.PENDING || it.state == TaskState.IN_PROGRESS }
         val ready = captures.filter { it.deletedAt == null && !it.archived }
@@ -56,15 +59,17 @@ object BriefComposer {
                 val soon = open.filter { it.dueDay?.let { date -> date in (day + 1)..(day + 3) } == true }
                 val important = ready.filter { it.kind == CaptureKind.NOTIFICATION &&
                     NotificationPolicy.important(it.title + "\n" + it.body) && today(it.createdAt) }
-                BriefSummary("${due.size} due or overdue · ${soon.size} deadlines in the next 3 days · ${important.size} important notifications today",
-                    due + soon, important)
+                val scheduled = events.filter { today(it.start) }
+                BriefSummary("${due.size} due or overdue · ${soon.size} upcoming deadlines · ${important.size} important notices · ${scheduled.size} events today",
+                    due + soon, important, scheduled)
             }
             BriefSlot.EVENING -> {
                 val done = tasks.filter { it.completedAt?.let(::today) == true }
                 val tomorrow = open.filter { it.dueDay == day + 1 }
                 val saved = ready.filter { today(it.createdAt) }
-                BriefSummary("${done.size} completed · ${open.size} open · ${saved.size} captured · ${tomorrow.size} due tomorrow",
-                    tomorrow + done, saved)
+                val scheduled = events.filter { Instant.ofEpochMilli(it.start).atZone(now.zone).toLocalDate() == now.toLocalDate().plusDays(1) }
+                BriefSummary("${done.size} completed · ${open.size} open · ${saved.size} captured · ${tomorrow.size} due and ${scheduled.size} events tomorrow",
+                    tomorrow + done, saved, scheduled)
             }
         }
     }
@@ -73,7 +78,8 @@ object BriefComposer {
 @Singleton
 class DayBriefScheduler @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val repository: LifeRepository
+    private val repository: LifeRepository,
+    private val eventStore: EventStore
 ) {
     private val gate = Mutex()
     private val morning = intPreferencesKey("morning_minute")
@@ -99,7 +105,7 @@ class DayBriefScheduler @Inject constructor(
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager.areNotificationsEnabled() &&
             (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)) {
-            val brief = BriefComposer.compose(slot, repository.tasks.first(), repository.captures.first(), now)
+            val brief = BriefComposer.compose(slot, repository.tasks.first(), repository.captures.first(), now, eventStore.records.first())
             manager.createNotificationChannel(NotificationChannel(BRIEF_CHANNEL, "DayBrief", NotificationManager.IMPORTANCE_DEFAULT))
             val content = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java).setData(Uri.parse("lifeos://briefing")),

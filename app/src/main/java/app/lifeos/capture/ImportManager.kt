@@ -6,6 +6,8 @@ import app.lifeos.privacy.AttachmentProvider
 import app.lifeos.privacy.AttachmentLimit
 import java.io.ByteArrayOutputStream
 import android.content.Intent
+import android.os.Build
+import com.google.mlkit.vision.barcode.BarcodeScanning
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -51,7 +53,9 @@ private const val MAX_BATCH = 20
 private const val MAX_TEXT = 60_000
 private const val WORK_ID = "captureId"
 
-data class ImportBatch(val text: String? = null, val files: List<Uri> = emptyList(), val origin: String) {
+data class ImportBatch(
+    val text: String? = null, val files: List<Uri> = emptyList(), val origin: String, val stagingKey: String? = null
+) {
     companion object {
         fun read(intent: Intent): ImportBatch? {
             if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return null
@@ -118,7 +122,8 @@ class ImportManager @Inject constructor(
                 )
             }
         }
-        batch.files.take(MAX_BATCH).forEach { uri -> store { stageFile(uri, batch.origin) } }
+        try { batch.files.take(MAX_BATCH).forEach { uri -> store { stageFile(uri, batch.origin) } } }
+        finally { batch.stagingKey?.let { file(it).delete() } }
         ImportReport(added, duplicate, rejected)
     }
 
@@ -127,6 +132,8 @@ class ImportManager @Inject constructor(
     }
 
     suspend fun migrateAttachments() = withContext(Dispatchers.IO) {
+        val cutoff = clock.millis() - 86_400_000
+        folder.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
         vault.migrate(repository.attachmentKeys())
     }
     fun enqueue(id: Long) {
@@ -135,8 +142,20 @@ class ImportManager @Inject constructor(
     }
 
     fun file(key: String): File {
-        require(key.matches(Regex("[a-f0-9-]{36}")))
+        require(key.matches(Regex("[a-f0-9-]{36}(?:\\.(?:jpg|m4a))?")))
         return File(folder, key)
+    }
+
+    fun prepareVoice(): Pair<String, File> {
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Staging is unavailable")
+        val key = UUID.randomUUID().toString() + ".m4a"
+        return key to file(key)
+    }
+
+    fun preparePhoto(): Pair<String, Uri> {
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Staging is unavailable")
+        val key = UUID.randomUUID().toString() + ".jpg"
+        return key to stagingUri(key)
     }
 
     fun stagingUri(key: String): Uri = FileProvider.getUriForFile(context, "${context.packageName}.captures", file(key))
@@ -224,7 +243,7 @@ class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             } else {
                 val bytes = vault.read(attachment)
                 try {
-                    if (item.kind == CaptureKind.SCREENSHOT) LocalTextRecognition.image(bytes, applicationContext, language)
+                    if (item.kind == CaptureKind.SCREENSHOT) LocalTextRecognition.image(bytes, applicationContext, language, includeCodes = true)
                     else bytes.decodeToString(endIndex = minOf(bytes.size, MAX_TEXT))
                 } finally { bytes.fill(0) }
             }
@@ -243,14 +262,25 @@ object LocalTextRecognition {
     suspend fun image(file: File, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String =
         image(file.readBytes(), context, language)
 
-    suspend fun image(bytes: ByteArray, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String {
+    suspend fun image(bytes: ByteArray, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN,
+        includeCodes: Boolean = false): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2600) sample *= 2
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw IOException("Invalid image")
-        return recognize(bitmap, context, language)
+        val codes = if (includeCodes) {
+            val scanner = BarcodeScanning.getClient()
+            try {
+                scanner.process(InputImage.fromBitmap(bitmap, 0)).await()
+                    .mapNotNull { it.rawValue?.take(700) }.distinct().take(12)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { emptyList() }
+            finally { scanner.close() }
+        } else emptyList()
+        return (listOf(recognize(bitmap, context, language)) + codes.map { "Barcode: $it" })
+            .filter(String::isNotBlank).joinToString("\n")
     }
 
     suspend fun pdf(descriptor: ParcelFileDescriptor, context: Context, language: OcrLanguage): String {
@@ -263,6 +293,14 @@ object LocalTextRecognition {
         return renderer.use { pdf ->
             buildString {
                 for (index in 0 until minOf(pdf.pageCount, 8)) {
+                    val textLayer = if (Build.VERSION.SDK_INT >= 35) {
+                        pdf.openPage(index).use { page -> page.textContents.joinToString("\n") { it.text } }
+                    } else ""
+                    if (textLayer.isNotBlank()) {
+                        appendLine(textLayer.take(MAX_TEXT - length))
+                        if (length >= MAX_TEXT) break
+                        continue
+                    }
                     val bitmap = pdf.openPage(index).use { page ->
                         val scale = 1650f / maxOf(page.width, page.height)
                         Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1),

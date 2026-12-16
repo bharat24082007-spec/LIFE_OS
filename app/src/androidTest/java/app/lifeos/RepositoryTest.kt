@@ -62,6 +62,13 @@ class RepositoryTest {
         assertEquals(TaskState.SUGGESTED, repository.tasks.first().single().state)
     }
 
+    @Test fun searchesHindiAndTeluguOriginalText() = runBlocking {
+        val hindi = repository.saveNote(null, "भाषा अभ्यास", "हिंदी जानकारी")
+        val telugu = repository.saveNote(null, "తెలుగు భాష", "చదువు సమాచారం")
+        assertEquals(hindi, repository.searchCaptures("हिंदी जानकारी").first().single().id)
+        assertEquals(telugu, repository.searchCaptures("చదువు సమాచారం").first().single().id)
+    }
+
     @Test fun tasksKeepHistoryAndSurvivePermanentSourceDeletion() = runBlocking {
         val source = repository.saveNote(null, "Plant swap", "")
         val id = db.tasks().insert(Task(title = "Pack seeds", details = "", createdAt = clock.millis(), sourceId = source))

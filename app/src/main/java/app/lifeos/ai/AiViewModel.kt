@@ -114,8 +114,7 @@ class AiViewModel @Inject constructor(
         val draft = approval.value ?: return
         approval.value = null
         run("LifeAI couldn’t answer. You can retry the question.") {
-            val latest = settingsStore.get()
-            if (latest.settings != draft.connection.settings || latest.key != draft.connection.key) {
+            if (!remote.isCurrent(draft)) {
                 notice.value = "The provider changed. Ask again to review the new destination."
                 return@run
             }

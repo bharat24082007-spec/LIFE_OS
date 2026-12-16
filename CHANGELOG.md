@@ -7,7 +7,9 @@
 - Added configurable HTTPS AI providers, per-request approval, streaming, offline fallback and durable conversations.
 - Added memory timeline filters, typo-tolerant title fallback, source linking, deadline comparison, commitment review, and offline Hindi and Telugu OCR.
 - Added visual AutoLife rules, a priority planner, a focus timer and four launcher widgets.
-- Encrypted original attachments and added password-protected backup and restore for captures and tasks.
+- Encrypted original attachments and added password-protected backup and restore for captures, tasks and events.
+- Added an event planner, PDF text and scanned-page extraction, camera capture, local voice recording and QR/barcode detection.
+- Added Windows Bridge pairing and transfers, device status, and paired Ollama access.
 
 ## V1 MVP
 

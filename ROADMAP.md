@@ -3,11 +3,16 @@
 ## V2 development checklist
 
 - [x] **A — Baseline.** Rerun the MVP APK, JVM and isolated emulator tests, including the SQLCipher upgrade fixture. Tag the verified commit. Review lint, replayability and public repository contents.
-- [ ] **B — Personal intelligence.** Add explicitly approved AI providers with encrypted credentials, local-first retrieval, streaming and cancellation. Persist conversations with tested non-destructive migrations. Extend search filters, related memories, commitment evidence, date parsing and supported languages. Verify provider errors and unavailable services with controlled fixtures.
-- [ ] **C — Daily productivity.** Add document, barcode and audio capture, a date-based planner, deterministic priority ranking, bounded user-controlled automations and real home-screen widgets. Verify permissions and background limits.
-- [ ] **D — Privacy.** Encrypt original attachments and migrate existing data safely. Add portable encrypted backups, validated restore and consent records. Test corrupted files, failed migrations and interrupted writes.
-- [ ] **E — Windows.** Build a separate Windows companion with mutual device authentication, revocation, encrypted file/link transfers, user-initiated clipboard sharing and optional authenticated Ollama access. Verify transfers, traversal protection and interrupted connections with fixtures.
-- [ ] **F — Release verification.** Exercise all main journeys offline, check accessibility and adaptive layouts, record physical-device requirements and generate installable artifacts. Publish only verified milestones.
+- [x] **B — Personal intelligence milestone.** Add opt-in AI providers, encrypted credentials, local retrieval, per-request review, streaming, conversation persistence, memory filters, related captures, commitments, and Hindi and Telugu OCR.
+- [ ] Extend intelligence with semantic embedding retrieval, Gemini Nano or another native model, richer action proposals, custom collections and complete UI localization.
+- [x] **C — Daily productivity milestone.** Add camera and voice capture, PDF text extraction with OCR fallback, QR/barcode capture, date-grouped planning, events and overlap reviews, AutoLife rules, and summary widgets.
+- [ ] Expand AutoLife to location, battery and charging triggers, and add explicit weekdays, time windows and device-specific verification.
+- [x] **D — Privacy milestone.** Encrypt original attachments and migrate existing data safely. Add a portable encrypted restore with integrity checks for captures, tasks and events.
+- [ ] Extend restore coverage to conversations, settings, reminders, rules and connection history. Add a durable privacy and consent audit.
+- [x] **E — Windows milestone.** Build Windows Bridge with manual one-use pairing, TLS certificate pinning, client authentication, revocation, file integrity, clipboard and link exchange, and a guarded loopback Ollama proxy.
+- [ ] Add discovery, multiple trusted devices, restart-persistent pairing, and resumable transfers.
+- [x] **F — Build verification.** Generate Android and Windows development artifacts and verify offline Android workflows and cross-platform transfer fixtures.
+- [ ] Complete physical and hardware-specific checks in [MANUAL_TEST_CHECKLIST.md](MANUAL_TEST_CHECKLIST.md).
 
 ## MVP checkpoints
 

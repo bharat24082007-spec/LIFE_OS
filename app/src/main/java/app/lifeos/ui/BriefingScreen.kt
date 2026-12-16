@@ -31,9 +31,10 @@ private val BriefTime = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun BriefingScreen(
     captures: Load<List<CapturedItem>>, tasks: Load<List<Task>>, model: LifeViewModel,
-    openCapture: (Long) -> Unit, openTask: (Long) -> Unit
+    openCapture: (Long) -> Unit, openTask: (Long) -> Unit, openEvent: (Long) -> Unit
 ) {
     val settings by model.briefPreferences.collectAsStateWithLifecycle()
+    val events by model.eventList.collectAsStateWithLifecycle()
     var slot by rememberSaveable { mutableStateOf(BriefSlot.MORNING) }
     var edit by rememberSaveable { mutableStateOf(false) }
     var time by rememberSaveable { mutableStateOf("") }
@@ -42,10 +43,14 @@ fun BriefingScreen(
         item { PageTitle("DayBrief", "Your morning plan and evening review.") }
         item { ChoiceChips(BriefSlot.entries, slot, { it.label }, { slot = it }) }
         if (captures is Load.Data && tasks is Load.Data) {
-            val brief = BriefComposer.compose(slot, tasks.value, captures.value, ZonedDateTime.now())
+            val brief = BriefComposer.compose(slot, tasks.value, captures.value, ZonedDateTime.now(), (events as? Load.Data)?.value.orEmpty())
             item { EmptyPanel("${slot.label} briefing", brief.text) }
             if (brief.tasks.isNotEmpty()) item { SectionHeading("Tasks") }
             items(brief.tasks.take(10), key = { "task:${it.id}" }) { TaskRow(it, { openTask(it.id) }) }
+            if (brief.events.isNotEmpty()) item { SectionHeading("Events") }
+            items(brief.events.take(10), key = { "event:${it.id}" }) { event ->
+                TextButton(onClick = { openEvent(event.id) }) { Text("${event.title} · ${eventTime(event.start)}") }
+            }
             if (brief.captures.isNotEmpty()) item { SectionHeading("Captures") }
             items(brief.captures.take(10), key = { "capture:${it.id}" }) { CaptureRow(it, { openCapture(it.id) }) }
         } else if (captures is Load.Error || tasks is Load.Error) {

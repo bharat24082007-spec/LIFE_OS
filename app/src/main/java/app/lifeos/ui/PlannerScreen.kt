@@ -23,8 +23,9 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 
 @Composable
-fun PlannerScreen(model: LifeViewModel, openTask: (Long) -> Unit, openFocus: () -> Unit, openAutomations: () -> Unit) {
+fun PlannerScreen(model: LifeViewModel, openTask: (Long) -> Unit, openFocus: () -> Unit, openAutomations: () -> Unit, openEvent: (Long?) -> Unit) {
     val tasks by model.tasks.collectAsStateWithLifecycle()
+    val events by model.eventList.collectAsStateWithLifecycle()
     val groups = (tasks as? Load.Data)?.value.orEmpty().let { records ->
         val day = LocalDate.now().toEpochDay()
         Planning.rank(records, day).groupBy { Planning.window(it.dueDay, day) }
@@ -33,6 +34,16 @@ fun PlannerScreen(model: LifeViewModel, openTask: (Long) -> Unit, openFocus: () 
         item { PageTitle("Plan", "Open tasks, grouped by due date and ordered by your priority.") }
         item { TextButton(onClick = openFocus) { Text("Focus session") } }
         item { TextButton(onClick = openAutomations) { Text("Automations") } }
+        item { SectionHeading("Events", "New event") { openEvent(null) } }
+        when (val loaded = events) {
+            Load.Loading -> item { LoadingPanel() }
+            Load.Error -> item { Text("Couldn’t load events") }
+            is Load.Data -> items(loaded.value, key = { "event-${it.id}" }) { event ->
+                TextButton(onClick = { openEvent(event.id) }) {
+                    Text("${event.title} · ${eventTime(event.start)}")
+                }
+            }
+        }
         when (tasks) {
             Load.Loading -> item { LoadingPanel() }
             Load.Error -> item { EmptyPanel("Planner unavailable", "Reopen LifeOS to try again.") }

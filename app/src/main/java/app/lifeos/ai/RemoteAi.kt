@@ -1,6 +1,8 @@
 package app.lifeos.ai
 
 import app.lifeos.data.CaptureKind
+import app.lifeos.bridge.BridgeClient
+import app.lifeos.bridge.pinnedBridgeHttp
 import app.lifeos.notify.NotificationPolicy
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -27,6 +29,7 @@ private const val RULES = "You are LifeAI. Use the supplied personal sources as 
 
 class RemoteDraft internal constructor(
     internal val connection: ProviderConnection,
+    internal val pin: String?,
     val question: String,
     val userContent: String,
     val sources: List<Reference>
@@ -36,12 +39,12 @@ class RemoteDraft internal constructor(
 }
 
 @Singleton
-class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, private val retriever: MemoryRetriever) {
+class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, private val retriever: MemoryRetriever, private val bridge: BridgeClient) {
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).build()
 
     suspend fun prepare(question: String): RemoteDraft? {
-        val connection = store.get()
+        val (connection, pin) = connection()
         if (connection.settings.kind == ProviderKind.OFFLINE) return null
         check(connection.settings.model.isNotBlank()) { "Select a model in AI settings." }
         val grounding = retriever.retrieve(question)
@@ -57,6 +60,12 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
                     appendLine("[${references.size}] $title · ${it.kind.label}")
                     appendLine(snippet)
                 }
+            grounding.events.filter { !NotificationPolicy.sensitive(it.title) }.take(5).forEach {
+                references.add(Reference(it.id, it.title, false, event = true))
+                val at = java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault())
+                    .format(app.lifeos.planning.EventDateFormat)
+                appendLine("[${references.size}] ${scrub(it.title).take(120)} · event · $at")
+            }
             val lower = question.lowercase()
             if (listOf("task", "deadline", "commitment", "priorit", "overdue").any(lower::contains)) {
                 grounding.tasks.asSequence().filter { !NotificationPolicy.sensitive(it.title) }.take(8).forEach {
@@ -68,15 +77,27 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
         }
         val prompt = "Question: ${scrub(question)}\nLocal calendar date: " +
             java.time.LocalDate.ofEpochDay(grounding.today) + "\nSources:\n" + sources
-        return RemoteDraft(connection, question, prompt, references.toList())
+        return RemoteDraft(connection, pin, question, prompt, references.toList())
+    }
+
+    suspend fun isCurrent(draft: RemoteDraft): Boolean {
+        val (latest, pin) = connection()
+        return latest.settings == draft.connection.settings && latest.key == draft.connection.key && pin == draft.pin
+    }
+
+    private suspend fun connection(): Pair<ProviderConnection, String?> {
+        val selected = store.get()
+        if (selected.settings.kind != ProviderKind.BRIDGE) return selected to null
+        val profile = requireNotNull(bridge.paired()) { "Pair Windows first." }
+        return ProviderConnection(selected.settings.copy(url = profile.url), profile.token) to profile.pin
     }
 
     suspend fun discover(): List<String> {
-        val connection = store.get()
+        val (connection, pin) = connection()
         val kind = connection.settings.kind
         require(kind != ProviderKind.OFFLINE) { "Choose a network provider first." }
-        val request = request(connection, if (kind == ProviderKind.OLLAMA) "api/tags" else "models")
-        return execute(request.build(), connection) { response ->
+        val request = request(connection, if (kind in setOf(ProviderKind.OLLAMA, ProviderKind.BRIDGE)) "api/tags" else "models")
+        return execute(request.build(), connection, pin) { response ->
             val body = response.body.source()
             if (body.request(MAX_FRAME + 1)) throw IOException("Provider response too large")
             val json = JSONObject(body.readUtf8())
@@ -86,7 +107,7 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
                 val value = list.optJSONObject(index) ?: return@mapNotNull null
                 when (kind) {
                     ProviderKind.OPENAI, ProviderKind.COMPATIBLE -> value.optString("id")
-                    ProviderKind.OLLAMA -> value.optString("name")
+                    ProviderKind.OLLAMA, ProviderKind.BRIDGE -> value.optString("name")
                     ProviderKind.GEMINI -> value.optString("name").removePrefix("models/")
                 }.takeIf { it.isNotBlank() && it.length <= 180 && it.none(Char::isISOControl) }
             }.distinct()
@@ -109,7 +130,7 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
                 .put("contents", JSONArray().put(JSONObject().put("role", "user")
                     .put("parts", JSONArray().put(JSONObject().put("text", draft.userContent)))))
         } else {
-            val path = if (kind == ProviderKind.OLLAMA) "api/chat" else "chat/completions"
+            val path = if (kind in setOf(ProviderKind.OLLAMA, ProviderKind.BRIDGE)) "api/chat" else "chat/completions"
             builder = request(connection, path)
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", RULES))
@@ -117,13 +138,13 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
             payload = JSONObject().put("model", settings.model).put("messages", messages).put("stream", true)
         }
         val request = builder.post(payload.toString().toRequestBody("application/json".toMediaType())).build()
-        return execute(request, connection) { response ->
+        return execute(request, connection, draft.pin) { response ->
             val incoming = response.body.source()
             val result = StringBuilder()
             var frames = 0
             while (!incoming.exhausted() && result.length < MAX_OUTPUT && ++frames <= 8192) {
                 val frame = incoming.readUtf8LineStrict(MAX_FRAME)
-                val data = if (kind == ProviderKind.OLLAMA) frame else frame.removePrefix("data:").trimStart()
+                val data = if (kind in setOf(ProviderKind.OLLAMA, ProviderKind.BRIDGE)) frame else frame.removePrefix("data:").trimStart()
                 if (data == "[DONE]") break
                 if (!data.startsWith("{")) continue
                 val json = JSONObject(data)
@@ -152,9 +173,9 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
         return builder
     }
 
-    private suspend fun <T> execute(request: Request, connection: ProviderConnection, consume: (Response) -> T): T =
+    private suspend fun <T> execute(request: Request, connection: ProviderConnection, pin: String?, consume: (Response) -> T): T =
         suspendCancellableCoroutine { continuation ->
-            val call = client.newBuilder().callTimeout(connection.settings.timeoutSeconds.toLong(), TimeUnit.SECONDS)
+            val call = (pin?.let(::pinnedBridgeHttp) ?: client).newBuilder().callTimeout(connection.settings.timeoutSeconds.toLong(), TimeUnit.SECONDS)
                 .build().newCall(request)
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
@@ -185,7 +206,7 @@ internal fun parseChunk(kind: ProviderKind, json: JSONObject): String = when (ki
                 parts.optJSONObject(index)?.takeUnless { it.optBoolean("thought") }?.optString("text")
             }.joinToString("")
         }.orEmpty()
-    ProviderKind.OLLAMA -> json.optJSONObject("message")?.optString("content").orEmpty()
+    ProviderKind.OLLAMA, ProviderKind.BRIDGE -> json.optJSONObject("message")?.optString("content").orEmpty()
     ProviderKind.OPENAI, ProviderKind.COMPATIBLE ->
         json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()
     ProviderKind.OFFLINE -> ""

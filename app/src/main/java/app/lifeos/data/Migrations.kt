@@ -22,6 +22,18 @@ val CaptureMigration = object : Migration(1, 2) {
     }
 }
 
+val EventMigration = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, start INTEGER NOT NULL,
+            end INTEGER NOT NULL, notes TEXT NOT NULL, createdAt INTEGER NOT NULL, sourceId INTEGER,
+            FOREIGN KEY(sourceId) REFERENCES captures(id) ON UPDATE NO ACTION ON DELETE SET NULL
+        )""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_events_sourceId ON events(sourceId)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_events_start_end ON events(start, end)")
+    }
+}
+
 val AutomationMigration = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS automation_rules (

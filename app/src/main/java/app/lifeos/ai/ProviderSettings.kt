@@ -25,7 +25,8 @@ enum class ProviderKind(val label: String, val defaultUrl: String, val fixedUrl:
     OPENAI("OpenAI", "https://api.openai.com/v1", true),
     GEMINI("Google Gemini", "https://generativelanguage.googleapis.com/v1beta", true),
     COMPATIBLE("OpenAI-compatible", "", false),
-    OLLAMA("Ollama", "", false)
+    OLLAMA("Ollama", "", false),
+    BRIDGE("Paired Ollama", "", true)
 }
 
 data class ProviderSettings(
@@ -59,14 +60,14 @@ class ProviderSettingsStore @Inject constructor(@ApplicationContext context: Con
     suspend fun save(candidate: ProviderSettings, suppliedKey: String, clearKey: Boolean) = withContext(Dispatchers.IO) {
         gate.withLock {
             val previous = read()
-            val url = if (candidate.kind == ProviderKind.OFFLINE) "" else
+            val url = if (candidate.kind in setOf(ProviderKind.OFFLINE, ProviderKind.BRIDGE)) "" else
                 secureEndpoint(if (candidate.kind.fixedUrl) candidate.kind.defaultUrl else candidate.url)
             require(candidate.timeoutSeconds in 5..180) { "Enter a timeout from 5 to 180 seconds." }
             val model = candidate.model.trim()
             require(model.length <= 180 && model.none(Char::isISOControl)) { "Invalid model ID." }
             val sameDestination = previous.settings.kind == candidate.kind && previous.settings.url == url
             val secret = when {
-                candidate.kind == ProviderKind.OFFLINE || clearKey -> ""
+                candidate.kind in setOf(ProviderKind.OFFLINE, ProviderKind.BRIDGE) || clearKey -> ""
                 suppliedKey.isNotBlank() -> suppliedKey.trim()
                 sameDestination -> previous.key
                 else -> ""

@@ -119,7 +119,7 @@ class PlatformTest {
         val manager = ImportManager(context, repository, clock, AttachmentVault(context))
         val file = manager.file(UUID.randomUUID().toString())
         val store = PrivacyStore(context, db, manager, ReminderScheduler(context, db),
-            DayBriefScheduler(context, repository), NotificationSettings(context), clock, ProviderSettingsStore(context))
+            DayBriefScheduler(context, repository, app.lifeos.planning.EventStore(db, clock)), NotificationSettings(context), clock, ProviderSettingsStore(context))
         try {
             repository.saveNote(null, "Synthetic observatory note", "The west entrance opens at dusk.")
             repository.saveTask(null, "Pack a red flashlight", "", "2027-02-22", Priority.HIGH)

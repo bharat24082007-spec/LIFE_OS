@@ -33,6 +33,7 @@ private enum class WidgetKind(val heading: String, val route: String, val action
 interface WidgetEntry {
     fun records(): LifeRepository
     fun focus(): FocusStore
+    fun events(): EventStore
 }
 
 abstract class LifeWidgetProvider : AppWidgetProvider() {
@@ -83,7 +84,11 @@ private suspend fun updateWidgets(context: Context, manager: AppWidgetManager, i
                     "$due due today · $overdue overdue\n$upcoming due this week"
                 } else {
                     val commitments = open.count { it.commitment != null }
-                    "$due due today · $commitments open commitments"
+                    val zone = java.time.ZoneId.systemDefault()
+                    val eventCount = entry.events().records.first().count {
+                        java.time.Instant.ofEpochMilli(it.start).atZone(zone).toLocalDate().toEpochDay() == now
+                    }
+                    "$due due today · $eventCount events\n$commitments open commitments"
                 }
             }
         }

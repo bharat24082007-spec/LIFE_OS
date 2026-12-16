@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import app.lifeos.privacy.PrivacyStore
 import app.lifeos.privacy.PortableBackup
+import app.lifeos.bridge.BridgeClient
 import app.lifeos.privacy.RestoreDraft
 import app.lifeos.privacy.PrivacyPreferences
 import androidx.lifecycle.ViewModel
@@ -23,6 +24,9 @@ import app.lifeos.capture.CommitmentKind
 import app.lifeos.capture.OcrLanguage
 import app.lifeos.capture.OcrSettings
 import app.lifeos.planning.FocusStore
+import app.lifeos.planning.EventStore
+import app.lifeos.planning.EventDraft
+import app.lifeos.planning.LifeEvent
 import app.lifeos.automation.AutomationSchedule
 import app.lifeos.capture.ImportManager
 import androidx.lifecycle.viewModelScope
@@ -58,6 +62,7 @@ class LifeViewModel @Inject constructor(
     private val imports: ImportManager,
     private val ocrSettings: OcrSettings,
     private val focus: FocusStore,
+    private val events: EventStore,
     private val automationSchedule: AutomationSchedule,
     private val application: Application,
     private val reminderScheduler: ReminderScheduler,
@@ -65,7 +70,8 @@ class LifeViewModel @Inject constructor(
     private val briefScheduler: DayBriefScheduler,
     private val database: LifeDatabase,
     private val privacyStore: PrivacyStore,
-    private val portableBackup: PortableBackup
+    private val portableBackup: PortableBackup,
+    val bridgeClient: BridgeClient
 ) : ViewModel() {
     private val noticeChannel = Channel<Notice>(Channel.BUFFERED)
     val notices = noticeChannel.receiveAsFlow()
@@ -94,6 +100,15 @@ class LifeViewModel @Inject constructor(
     val display = appearanceRepository.preferences.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayPreferences()
     )
+
+    val eventList = events.records.asLoad()
+    fun event(id: Long) = events.entry(id)
+    fun checkEvent(id: Long?, draft: EventDraft, done: (List<LifeEvent>) -> Unit) =
+        perform("Couldn’t check the schedule.") { done(events.conflicts(id, draft)) }
+    fun saveEvent(id: Long?, draft: EventDraft, source: Long?, done: () -> Unit) =
+        perform("Couldn’t save the event.") { events.save(id, draft, source); done() }
+    fun deleteEvent(id: Long, done: () -> Unit) =
+        perform("Couldn’t delete the event.") { events.delete(id); done() }
 
     val focusEnd = focus.endsAt.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun startFocus(minutes: Int) = perform("Couldn’t start focus.") { focus.start(minutes) }
@@ -168,7 +183,7 @@ class LifeViewModel @Inject constructor(
         val draft = restoreDraft.value ?: return@backupOperation
         val result = portableBackup.restore(draft)
         restoreDraft.value = null
-        noticeChannel.send(Notice("Restored ${result.captures} captures and ${result.tasks} tasks · ${result.duplicates} skipped"))
+        noticeChannel.send(Notice("Restored ${result.captures} captures, ${result.tasks} tasks, and ${result.events} events · ${result.duplicates} skipped"))
     }
 
     fun discardRestore() {
@@ -194,6 +209,7 @@ class LifeViewModel @Inject constructor(
 
     fun erase() = perform("Couldn’t delete all saved data.") {
         privacyStore.deleteSavedData()
+        bridgeClient.forget()
         noticeChannel.send(Notice("Saved data deleted"))
     }
 
@@ -226,6 +242,11 @@ class LifeViewModel @Inject constructor(
     fun findTasks(query: String) = repository.searchTasks(query)
     fun tags(id: Long, tags: String) = perform("Couldn’t save tags.") { repository.setTags(id, tags) }
     fun original(key: String): Uri = imports.fileUri(key)
+    fun preparePhoto() = imports.preparePhoto()
+    fun prepareVoice() = imports.prepareVoice()
+    fun importVoice(key: String) = import(ImportBatch(files = listOf(imports.stagingUri(key)), origin = "Voice note", stagingKey = key))
+    fun stagedPhoto(key: String) = imports.stagingUri(key)
+    fun discardPhoto(key: String) { imports.file(key).delete() }
     fun retryImport(id: Long) = perform("Couldn’t retry text extraction.") {
         if (repository.retryImport(id)) imports.enqueue(id)
     }
