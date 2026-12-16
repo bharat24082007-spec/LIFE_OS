@@ -21,6 +21,7 @@ import app.lifeos.notify.DayBriefScheduler
 import app.lifeos.notify.NotificationSettings
 import app.lifeos.notify.ReminderScheduler
 import app.lifeos.privacy.PrivacyStore
+import app.lifeos.privacy.AttachmentVault
 import java.time.Clock
 import java.util.UUID
 import java.util.zip.ZipFile
@@ -115,7 +116,7 @@ class PlatformTest {
         val db = Room.inMemoryDatabaseBuilder(context, LifeDatabase::class.java).build()
         val clock = Clock.systemUTC()
         val repository = LifeRepository(db, clock, context)
-        val manager = ImportManager(context, repository, clock)
+        val manager = ImportManager(context, repository, clock, AttachmentVault(context))
         val file = manager.file(UUID.randomUUID().toString())
         val store = PrivacyStore(context, db, manager, ReminderScheduler(context, db),
             DayBriefScheduler(context, repository), NotificationSettings(context), clock, ProviderSettingsStore(context))
@@ -123,7 +124,7 @@ class PlatformTest {
             repository.saveNote(null, "Synthetic observatory note", "The west entrance opens at dusk.")
             repository.saveTask(null, "Pack a red flashlight", "", "2027-02-22", Priority.HIGH)
             file.parentFile?.mkdirs()
-            store.export(manager.fileUri(file.name))
+            store.export(manager.stagingUri(file.name))
             ZipFile(file).use { archive ->
                 val json = archive.getInputStream(archive.getEntry("lifeos.json")).bufferedReader().use { JSONObject(it.readText()) }
                 assertEquals("Synthetic observatory note", json.getJSONArray("captures").getJSONObject(0).getString("title"))

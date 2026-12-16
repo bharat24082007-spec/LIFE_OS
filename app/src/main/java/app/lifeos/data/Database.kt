@@ -2,6 +2,9 @@ package app.lifeos.data
 
 import androidx.room.ColumnInfo
 import app.lifeos.ai.AiConversation
+import app.lifeos.automation.AutomationDao
+import app.lifeos.automation.AutomationRule
+import app.lifeos.automation.AutomationRun
 import app.lifeos.ai.AiTurn
 import app.lifeos.ai.ConversationDao
 import androidx.room.Dao
@@ -147,6 +150,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY dueDay IS NULL, dueDay, createdAt DESC, id DESC")
     fun observeAll(): Flow<List<Task>>
 
+    @Query("SELECT * FROM tasks WHERE state IN ('PENDING','IN_PROGRESS') AND dueDay BETWEEN :first AND :last ORDER BY dueDay LIMIT 100")
+    suspend fun dueSoon(first: Long, last: Long): List<Task>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observe(id: Long): Flow<Task?>
 
@@ -231,11 +237,12 @@ interface MemoryLinkDao {
 }
 
 @Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class,
-    AiConversation::class, AiTurn::class, MemoryLink::class], version = 5, exportSchema = true)
+    AiConversation::class, AiTurn::class, MemoryLink::class, AutomationRule::class, AutomationRun::class], version = 6, exportSchema = true)
 abstract class LifeDatabase : RoomDatabase() {
     abstract fun captures(): CaptureDao
     abstract fun tasks(): TaskDao
     abstract fun reminders(): ReminderDao
     abstract fun conversations(): ConversationDao
     abstract fun memoryLinks(): MemoryLinkDao
+    abstract fun automations(): AutomationDao
 }

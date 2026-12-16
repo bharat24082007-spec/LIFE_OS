@@ -35,6 +35,24 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".planning.TodayWidget" android:exported="false" android:label="LifeOS Today">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+        </receiver>
+        <receiver android:name=".planning.CaptureWidget" android:exported="false" android:label="LifeOS Quick Capture">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_capture" />
+        </receiver>
+        <receiver android:name=".planning.BriefWidget" android:exported="false" android:label="LifeOS DayBrief">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_brief" />
+        </receiver>
+        <receiver android:name=".planning.FocusWidget" android:exported="false" android:label="LifeOS Focus">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_focus" />
+        </receiver>
+        <provider android:name=".privacy.AttachmentProvider"
+            android:authorities="${applicationId}.originals" android:exported="false" android:grantUriPermissions="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.captures"

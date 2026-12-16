@@ -2,6 +2,7 @@ package app.lifeos.data
 
 import android.content.Context
 import app.lifeos.privacy.EncryptedDatabaseFactory
+import app.lifeos.privacy.AttachmentVault
 import app.lifeos.capture.CaptureIntelligence
 import app.lifeos.capture.CommitmentDetector
 import app.lifeos.capture.CommitmentKind
@@ -44,7 +45,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): LifeDatabase =
         Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
             .openHelperFactory(EncryptedDatabaseFactory(context))
-            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration)
+            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration, IntelligenceMigration, AutomationMigration)
             .build()
 
     @Provides
@@ -59,6 +60,7 @@ class LifeRepository @Inject constructor(
 ) {
     private val captureDao = database.captures()
     private val taskDao = database.tasks()
+    private val automation = app.lifeos.automation.AutomationEngine(database, clock)
 
     val captures = captureDao.observeAll()
     val tasks = taskDao.observeAll()
@@ -102,6 +104,7 @@ class LifeRepository @Inject constructor(
                 id
             }
             createSuggestion(saved, cleanTitle + "\n" + cleanBody)
+            if (id == null) captureDao.get(saved)?.let { automation.capture(it) }
             saved
         }
     }
@@ -116,12 +119,13 @@ class LifeRepository @Inject constructor(
             captureDao.purge(id)
             item.attachment
         }
-        key?.let { File(File(context.filesDir, "captures"), it).delete() }
+        key?.let { AttachmentVault(context).remove(it) }
         Unit
     }
 
     suspend fun getCapture(id: Long) = captureDao.get(id)
     suspend fun pendingImports() = captureDao.pendingImports()
+    suspend fun attachmentKeys() = captureDao.attachmentsBefore(Long.MAX_VALUE)
     suspend fun retryImport(id: Long) = captureDao.retry(id) > 0
 
     fun searchCaptures(query: String) = ftsPrefixQuery(query).let {
@@ -141,7 +145,10 @@ class LifeRepository @Inject constructor(
     suspend fun importCapture(item: CapturedItem): Long = database.withTransaction {
         val info = CaptureIntelligence.inspect(item.body)
         val id = captureDao.insert(item.copy(category = info.category))
-        if (id > 0 && item.stage == ProcessingStage.READY) createSuggestion(id, item.body)
+        if (id > 0 && item.stage == ProcessingStage.READY) {
+            createSuggestion(id, item.body)
+            captureDao.get(id)?.let { automation.capture(it) }
+        }
         id
     }
 
@@ -149,7 +156,10 @@ class LifeRepository @Inject constructor(
         val item = captureDao.get(id) ?: return@withTransaction
         val info = CaptureIntelligence.inspect(text)
         captureDao.finish(id, ProcessingStage.READY, text, info.category)
-        if (item.deletedAt == null) createSuggestion(id, text)
+        if (item.deletedAt == null) {
+            createSuggestion(id, text)
+            captureDao.get(id)?.let { automation.capture(it) }
+        }
     }
 
     suspend fun failImport(id: Long) {
@@ -202,7 +212,10 @@ class LifeRepository @Inject constructor(
         }
 
     suspend fun setState(id: Long, state: TaskState) = database.withTransaction {
+        val prior = taskDao.get(id) ?: return@withTransaction
+        if (prior.state == state) return@withTransaction
         taskDao.setState(id, state, clock.millis().takeIf { state == TaskState.COMPLETED })
+        if (state == TaskState.COMPLETED) taskDao.get(id)?.let { automation.completed(it) }
     }
 }
 

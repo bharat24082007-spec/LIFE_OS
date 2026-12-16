@@ -91,6 +91,7 @@ class PrivacyStore @Inject constructor(
             val scheduled = db.reminders().all().map { it.taskId }
             val attachments = db.captures().attachmentsBefore(Long.MAX_VALUE)
             db.conversations().deleteAll()
+            db.automations().deleteAll()
             db.tasks().deleteAll()
             db.captures().deleteBefore(Long.MAX_VALUE)
             scheduled to attachments
@@ -101,6 +102,11 @@ class PrivacyStore @Inject constructor(
 
     suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
         require(uri.scheme == "content")
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Export destination unavailable")
+        output.use { exportTo(it, includeAttachments = true) }
+    }
+
+    suspend fun exportTo(output: java.io.OutputStream, includeAttachments: Boolean) {
         val snapshot = db.withTransaction {
             Triple(db.captures().observeAll().first(), db.tasks().observeAll().first(), db.reminders().all())
         }
@@ -124,7 +130,8 @@ class PrivacyStore @Inject constructor(
                     put("archived", capture.archived)
                     put("deletedAt", capture.deletedAt ?: JSONObject.NULL)
                     put("mime", capture.mime ?: JSONObject.NULL)
-                    put("attachment", capture.attachment?.let { "attachments/$it" } ?: JSONObject.NULL)
+                    put("attachment", capture.attachment?.takeIf { includeAttachments }?.let { "attachments/$it" } ?: JSONObject.NULL)
+                    put("fingerprint", capture.fingerprint?.takeUnless { !includeAttachments && it.startsWith("file:") } ?: JSONObject.NULL)
                 }
             }))
             put("tasks", JSONArray(tasks.map { task ->
@@ -149,17 +156,17 @@ class PrivacyStore @Inject constructor(
                 }
             }))
         }
-        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Export destination unavailable")
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("lifeos.json"))
             zip.write(records.toString(2).encodeToByteArray())
             zip.closeEntry()
-            captures.mapNotNull { it.attachment }.distinct().forEach { key ->
-                val file = files.file(key)
-                if (!file.isFile) throw IOException("An attachment is unavailable")
-                zip.putNextEntry(ZipEntry("attachments/$key"))
-                file.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
+            captures.mapNotNull { it.attachment }.distinct().filter { includeAttachments }.forEach { key ->
+                val bytes = files.vault.read(key)
+                try {
+                    zip.putNextEntry(ZipEntry("attachments/$key"))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                } finally { bytes.fill(0) }
             }
         }
         Unit
@@ -167,8 +174,7 @@ class PrivacyStore @Inject constructor(
 
     private fun removeFiles(keys: List<String>) {
         keys.forEach { key ->
-            val file = files.file(key)
-            if (file.exists() && !file.delete()) throw IOException("Couldn't remove an attachment")
+            if (!files.vault.remove(key)) throw IOException("Couldn't remove an attachment")
         }
     }
 }

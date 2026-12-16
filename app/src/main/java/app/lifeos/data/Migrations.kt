@@ -22,6 +22,21 @@ val CaptureMigration = object : Migration(1, 2) {
     }
 }
 
+val AutomationMigration = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS automation_rules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, trigger TEXT NOT NULL,
+            keyword TEXT NOT NULL, source TEXT NOT NULL, action TEXT NOT NULL, enabled INTEGER NOT NULL
+        )""")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS automation_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, ruleId INTEGER NOT NULL, eventKey TEXT NOT NULL,
+            createdAt INTEGER NOT NULL, summary TEXT NOT NULL,
+            FOREIGN KEY(ruleId) REFERENCES automation_rules(id) ON UPDATE NO ACTION ON DELETE CASCADE
+        )""")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_automation_runs_ruleId_eventKey ON automation_runs(ruleId, eventKey)")
+    }
+}
+
 val IntelligenceMigration = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE tasks ADD COLUMN commitment TEXT")

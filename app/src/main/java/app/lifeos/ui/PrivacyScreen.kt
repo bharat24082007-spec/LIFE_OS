@@ -25,7 +25,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit) {
+fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit, openBackup: () -> Unit) {
     val context = LocalContext.current
     val settings by model.privacy.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -70,6 +70,7 @@ fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit) {
         item {
             SectionHeading("Data export and deletion")
             Text("The ZIP contains an unencrypted copy of your captures, attachments, tasks and reminders.")
+            TextButton(onClick = openBackup) { Text("Encrypted backup and restore") }
             TextButton(onClick = { export.launch("LifeOS-export.zip") }) { Text("Export ZIP") }
             TextButton(onClick = { confirm = true }) { Text("Delete saved data") }
         }

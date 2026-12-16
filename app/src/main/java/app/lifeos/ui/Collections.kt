@@ -256,7 +256,7 @@ internal fun TaskRow(task: Task, open: () -> Unit, complete: (() -> Unit)? = nul
 }
 
 @Composable
-fun SettingsScreen(display: DisplayPreferences, model: LifeViewModel, notifications: () -> Unit, brief: () -> Unit, privacy: () -> Unit) {
+fun SettingsScreen(display: DisplayPreferences, model: LifeViewModel, plan: () -> Unit, notifications: () -> Unit, brief: () -> Unit, privacy: () -> Unit) {
     val ocr by model.ocrLanguage.collectAsStateWithLifecycle()
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { PageTitle("Make it yours", "Appearance and local storage.") }
@@ -271,6 +271,7 @@ fun SettingsScreen(display: DisplayPreferences, model: LifeViewModel, notificati
         }
         item { SectionHeading("Screenshot and PDF OCR") }
         item { ChoiceChips(OcrLanguage.entries, ocr, { it.label }, { model.ocrLanguage(it) }) }
+        item { TextButton(onClick = plan) { Text("Planner, focus and automations") } }
         item { SectionHeading("Notifications & briefings") }
         item { androidx.compose.material3.TextButton(onClick = notifications) { Text("NotifyIQ and app allowlist") } }
         item { androidx.compose.material3.TextButton(onClick = brief) { Text("DayBrief schedule") } }

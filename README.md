@@ -20,7 +20,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - Ask **AI** about saved information. The offline provider links answers to original captures and tasks. V2 can also use OpenAI, Gemini, OpenAI-compatible services or an HTTPS-protected Ollama endpoint. Select the provider in **AI settings**, save its credentials, test the saved connection, and select a model. Review the exact request before sending personal context.
 - Choose English, Hindi or Telugu OCR in **Settings** before importing screenshots and scanned PDFs. Connected tests verify synthetic text in all three. Existing captures keep their originals.
 - Filter **Memory** by date, capture type, category, source or tag. Open a capture to review and connect related memories. Filter **Actions** to review commitments.
-- In **Privacy Centre**, enable the app lock, set retention, export a ZIP of saved data, or delete it. The ZIP is unencrypted. App-private original attachments rely on Android device storage protections, while the database uses app-level encryption.
+- Open **Plan** from Today for due-date groups and priority ordering. Open AutoLife from Plan to create and test rules. Launcher widgets expose summary counts and quick actions.
+- In **Privacy Centre**, enable app lock, manage retention, export or restore a password-protected capture and task backup, export a plain ZIP, or delete saved data. LifeOS encrypts its database and original attachments at the app level.
 
 ## Build and test
 

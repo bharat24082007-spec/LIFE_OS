@@ -9,4 +9,7 @@
 | Hindi and Telugu screenshot OCR | Implemented and automatically verified with rendered synthetic text |
 | Commitment classification and relative dates | Implemented and automatically verified with representative English, Hindi and Telugu fixtures |
 | Filtered memory and related-capture recommendations | Implemented. Unit fixtures cover fuzzy title matching and contrasting deadlines |
-| Android on-device language-model runtime, portable restore and full Windows integration | Open in the V2 roadmap |
+| AutoLife rules and execution history | Implemented and automatically verified for capture rules and duplicate suppression |
+| Planner, focus timer and launcher widgets | Implemented. Widget pinning and appearance need launcher checks |
+| Encrypted originals and portable capture/task backups | Implemented and automatically verified with migration, restore and tamper fixtures |
+| Android on-device language-model runtime and full Windows integration | Open in the V2 roadmap |

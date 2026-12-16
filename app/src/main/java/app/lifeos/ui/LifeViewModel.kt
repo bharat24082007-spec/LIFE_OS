@@ -1,7 +1,13 @@
 package app.lifeos.ui
 
 import android.net.Uri
+import android.app.Application
+import app.lifeos.planning.WidgetUpdates
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import app.lifeos.privacy.PrivacyStore
+import app.lifeos.privacy.PortableBackup
+import app.lifeos.privacy.RestoreDraft
 import app.lifeos.privacy.PrivacyPreferences
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +22,8 @@ import app.lifeos.capture.ImportBatch
 import app.lifeos.capture.CommitmentKind
 import app.lifeos.capture.OcrLanguage
 import app.lifeos.capture.OcrSettings
+import app.lifeos.planning.FocusStore
+import app.lifeos.automation.AutomationSchedule
 import app.lifeos.capture.ImportManager
 import androidx.lifecycle.viewModelScope
 import app.lifeos.data.Appearance
@@ -49,11 +57,15 @@ class LifeViewModel @Inject constructor(
     private val appearanceRepository: AppearanceRepository,
     private val imports: ImportManager,
     private val ocrSettings: OcrSettings,
+    private val focus: FocusStore,
+    private val automationSchedule: AutomationSchedule,
+    private val application: Application,
     private val reminderScheduler: ReminderScheduler,
     private val notificationSettings: NotificationSettings,
     private val briefScheduler: DayBriefScheduler,
     private val database: LifeDatabase,
-    private val privacyStore: PrivacyStore
+    private val privacyStore: PrivacyStore,
+    private val portableBackup: PortableBackup
 ) : ViewModel() {
     private val noticeChannel = Channel<Notice>(Channel.BUFFERED)
     val notices = noticeChannel.receiveAsFlow()
@@ -63,6 +75,16 @@ class LifeViewModel @Inject constructor(
     fun follow(uri: Uri) {
         if (uri.scheme != "lifeos") return
         if (uri.host == "briefing") routeChannel.trySend("briefing")
+        if (uri.host == "widget") {
+            val route = when (uri.lastPathSegment) {
+                "note" -> "note/new"
+                "task" -> "task/new"
+                "photo" -> "widget-photo"
+                "planner", "focus", "briefing", "inbox" -> uri.lastPathSegment
+                else -> null
+            }
+            route?.let { routeChannel.trySend(it) }
+        }
         if (uri.host == "reminder") uri.lastPathSegment?.toLongOrNull()?.takeIf { it > 0 }
             ?.let { routeChannel.trySend("task/$it") }
     }
@@ -72,6 +94,10 @@ class LifeViewModel @Inject constructor(
     val display = appearanceRepository.preferences.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), DisplayPreferences()
     )
+
+    val focusEnd = focus.endsAt.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun startFocus(minutes: Int) = perform("Couldn’t start focus.") { focus.start(minutes) }
+    fun endFocus() = perform("Couldn’t end focus.") { focus.end() }
 
     val ocrLanguage = ocrSettings.language.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrLanguage.LATIN)
     fun ocrLanguage(option: OcrLanguage) = perform("Couldn’t update the OCR language.") { ocrSettings.select(option) }
@@ -88,11 +114,20 @@ class LifeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
+        automationSchedule.enqueue()
+        viewModelScope.launch {
+            combine(repository.tasks, focus.endsAt) { tasks, ends -> tasks to ends }.distinctUntilChanged().collect {
+                try { WidgetUpdates.refresh(application) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Widgets can refresh again on their next update. */ }
+            }
+        }
         perform("Couldn’t apply your retention settings.") {
             privacyStore.scheduleRetention()
             privacyStore.applyRetention()
         }
         perform("Couldn’t resume pending captures.") { imports.resumePending() }
+        perform("Some original attachments could not be upgraded.") { imports.migrateAttachments() }
         perform("Couldn’t restore reminders.") { reminderScheduler.refreshAll() }
     }
 
@@ -113,6 +148,50 @@ class LifeViewModel @Inject constructor(
         privacyStore.export(destination)
         noticeChannel.send(Notice("Export saved"))
     }
+    private val restoreDraft = MutableStateFlow<RestoreDraft?>(null)
+    val restoreCheck = restoreDraft.map { it?.preview }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val backupWorking = MutableStateFlow(false)
+    val backupBusy = backupWorking.asStateFlow()
+
+    fun saveBackup(uri: Uri, password: CharArray, attachments: Boolean) =
+        backupOperation("Couldn’t write the backup. Check storage space and backup size.", password) {
+            portableBackup.write(uri, password, attachments)
+            noticeChannel.send(Notice("Encrypted backup saved"))
+        }
+
+    fun previewBackup(uri: Uri, password: CharArray) = backupOperation("Couldn’t verify the backup. Check the password and file.", password) {
+        restoreDraft.value?.clear()
+        restoreDraft.value = portableBackup.preview(uri, password)
+    }
+
+    fun restoreBackup() = backupOperation("Couldn’t restore this backup.") {
+        val draft = restoreDraft.value ?: return@backupOperation
+        val result = portableBackup.restore(draft)
+        restoreDraft.value = null
+        noticeChannel.send(Notice("Restored ${result.captures} captures and ${result.tasks} tasks · ${result.duplicates} skipped"))
+    }
+
+    fun discardRestore() {
+        if (!backupWorking.value) {
+            restoreDraft.value?.clear()
+            restoreDraft.value = null
+        }
+    }
+
+    private fun backupOperation(error: String, password: CharArray? = null, body: suspend () -> Unit) {
+        if (!backupWorking.compareAndSet(false, true)) {
+            password?.fill('\u0000')
+            return
+        }
+        perform(error) {
+            try { body() }
+            finally {
+                password?.fill('\u0000')
+                backupWorking.value = false
+            }
+        }
+    }
+
     fun erase() = perform("Couldn’t delete all saved data.") {
         privacyStore.deleteSavedData()
         noticeChannel.send(Notice("Saved data deleted"))

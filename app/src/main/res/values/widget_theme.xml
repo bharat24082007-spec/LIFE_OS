@@ -1,0 +1,13 @@
+<resources>
+    <color name="widget_background">#F1EBFF</color>
+    <color name="widget_text">#211B30</color>
+    <color name="widget_action">#4A3484</color>
+    <style name="Widget.LifeOS.Action" parent="@android:style/Widget.TextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">34dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textColor">@color/widget_action</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+</resources>

@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.lifeos.capture.ImportBatch
 import app.lifeos.ai.AiViewModel
+import app.lifeos.automation.AutomationViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +81,7 @@ private enum class Destination(val route: String, val label: String, val icon: I
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
-fun LifeOs(model: LifeViewModel, ai: AiViewModel) {
+fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewModel) {
     val display by model.display.collectAsStateWithLifecycle()
     val captures by model.captures.collectAsStateWithLifecycle()
     val tasks by model.tasks.collectAsStateWithLifecycle()
@@ -127,7 +128,10 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel) {
         }
 
         LaunchedEffect(model, nav) {
-            model.externalRoutes.collect { route -> nav.navigate(route) { launchSingleTop = true } }
+            model.externalRoutes.collect { route ->
+                if (route == "widget-photo") picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                else nav.navigate(route) { launchSingleTop = true }
+            }
         }
         LaunchedEffect(model) {
             model.notices.collect { notice ->
@@ -154,9 +158,13 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel) {
                         } else Text(when (route) {
                             "settings" -> "Settings"
                             "ai-settings" -> "AI settings"
+                            "automations" -> "Automations"
+                            "planner" -> "Plan"
+                            "focus" -> "Focus"
                             "notifications" -> "Notifications"
                             "briefing" -> "DayBrief"
                             "privacy" -> "Privacy Centre"
+                            "backup" -> "Encrypted backup"
                             "search" -> "Search"
                             "capture/{id}" -> "Capture details"
                             "note/{id}" -> "Note"
@@ -216,19 +224,25 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel) {
                         TodayScreen(captures, tasks, openCapture, openTask,
                             { select(Destination.ACTIONS) }, { select(Destination.INBOX) },
                             { id -> model.taskState(id, TaskState.COMPLETED) },
-                            { nav.navigate("briefing") })
+                            { nav.navigate("briefing") }, { nav.navigate("planner") })
                     }
                     composable("inbox") { InboxScreen(captures, openCapture, model) }
                     composable("memory") { MemoryScreen(captures, tasks, openCapture, openTask, model) }
                     composable("search") { MemoryScreen(captures, tasks, openCapture, openTask, model, searchOnly = true) }
                     composable("ai") { AiScreen(ai, model, openCapture, openTask) { nav.navigate("ai-settings") } }
                     composable("ai-settings") { AiSettingsScreen(ai) }
+                    composable("automations") { AutomationScreen(automation) }
+                    composable("planner") {
+                        PlannerScreen(model, openTask, { nav.navigate("focus") }, { nav.navigate("automations") })
+                    }
+                    composable("focus") { FocusScreen(model) }
                     composable("actions") { ActionsScreen(tasks, openTask, model::taskState) }
                     composable("settings") {
-                        SettingsScreen(display, model, { nav.navigate("notifications") },
+                        SettingsScreen(display, model, { nav.navigate("planner") }, { nav.navigate("notifications") },
                             { nav.navigate("briefing") }, { nav.navigate("privacy") })
                     }
-                    composable("privacy") { PrivacyScreen(model, ai::reset) }
+                    composable("privacy") { PrivacyScreen(model, ai::reset) { nav.navigate("backup") } }
+                    composable("backup") { BackupScreen(model) }
                     composable("notifications") { NotificationsScreen(captures, model, openCapture) }
                     composable("briefing") { BriefingScreen(captures, tasks, model, openCapture, openTask) }
                     composable("capture/{id}", listOf(navArgument("id") { type = NavType.LongType })) {

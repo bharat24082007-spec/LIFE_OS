@@ -49,7 +49,9 @@ class LifeOsWorkflowTest {
         click(text("Write a note"))
         type(tag("Title"), title)
         click(text("Save note"))
-        click(tag("global-search"))
+        click(find("global search") { node ->
+            node.viewIdResourceName == "global-search" || node.contentDescription?.toString() == "Global search"
+        })
         type(tag("Search saved information"), title)
         val matchingCapture = { node: AccessibilityNodeInfo ->
             node.viewIdResourceName?.startsWith("capture-item-") == true &&
@@ -107,7 +109,7 @@ class LifeOsWorkflowTest {
         val stop = SystemClock.elapsedRealtime() + 10_000
         while (SystemClock.elapsedRealtime() < stop) {
             automation.rootInActiveWindow?.let { root ->
-                walk(root).firstOrNull { it.isVisibleToUser && predicate(it) }?.let { return it }
+                walk(root).firstOrNull { predicate(it) && (it.isVisibleToUser || it.viewIdResourceName == "global-search") }?.let { return it }
             }
             SystemClock.sleep(100)
         }

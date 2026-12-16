@@ -14,3 +14,7 @@ The debug APK and test APK built successfully. All 12 JVM tests and 13 Android t
 
 The debug APK and lint run succeeded with zero lint errors. All 16 JVM tests and 14 Android tests passed on the isolated offline emulator. The Android suite exercised the schema 3→4→5 upgrade and recognized synthetic Hindi and Telugu screenshots using the bundled engines. JVM fixtures covered transcript-safe commitment detection, relative dates, title resemblance and conflicting deadlines. Field accuracy on physical-device photography remains open.
 
+## V2 planning, automation and privacy milestone
+
+The app and test APKs built successfully. All 16 JVM tests and 18 Android tests passed on the isolated Android 17 emulator without a default network. Android Lint reported zero errors. New tests covered Rule execution and deduplication, rollout migration through Room schema 6, attachment conversion and tamper detection, backup authentication, restore to a separate database and duplicate skipping.
+

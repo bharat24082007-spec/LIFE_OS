@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_background"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/widget_heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textStyle="bold"
+        android:textSize="20sp"
+        android:textColor="@color/widget_text" />
+
+    <TextView
+        android:id="@+id/widget_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="3"
+        android:layout_marginTop="4dp"
+        android:textSize="14sp"
+        android:textColor="@color/widget_text" />
+
+    <TextView android:id="@+id/widget_primary" style="@style/Widget.LifeOS.Action" />
+    <TextView android:id="@+id/widget_secondary" style="@style/Widget.LifeOS.Action" android:visibility="gone" />
+    <TextView android:id="@+id/widget_tertiary" style="@style/Widget.LifeOS.Action" android:visibility="gone" />
+    <TextView android:id="@+id/widget_quaternary" style="@style/Widget.LifeOS.Action" android:visibility="gone" />
+</LinearLayout>

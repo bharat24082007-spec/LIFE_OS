@@ -6,6 +6,8 @@
 - Recorded the V2 implementation sequence and established GitHub publication for verified milestones.
 - Added configurable HTTPS AI providers, per-request approval, streaming, offline fallback and durable conversations.
 - Added memory timeline filters, typo-tolerant title fallback, source linking, deadline comparison, commitment review, and offline Hindi and Telugu OCR.
+- Added visual AutoLife rules, a priority planner, a focus timer and four launcher widgets.
+- Encrypted original attachments and added password-protected backup and restore for captures and tasks.
 
 ## V1 MVP
 

@@ -1,6 +1,10 @@
 package app.lifeos.capture
 
 import android.content.Context
+import app.lifeos.privacy.AttachmentVault
+import app.lifeos.privacy.AttachmentProvider
+import app.lifeos.privacy.AttachmentLimit
+import java.io.ByteArrayOutputStream
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -32,9 +36,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
-import java.io.DataInputStream
 import java.io.IOException
-import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.time.Clock
 import java.util.UUID
@@ -45,7 +47,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
-private const val MAX_FILE_BYTES = 25L * 1024 * 1024
 private const val MAX_BATCH = 20
 private const val MAX_TEXT = 60_000
 private const val WORK_ID = "captureId"
@@ -72,9 +73,10 @@ data class ImportReport(val added: Int, val duplicates: Int, val rejected: Int)
 class ImportManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: LifeRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    val vault: AttachmentVault
 ) {
-    private val folder get() = File(context.filesDir, "captures")
+    private val folder get() = File(context.cacheDir, "capture-staging")
     private val resolver get() = context.contentResolver
     private val work get() = WorkManager.getInstance(context)
 
@@ -89,11 +91,11 @@ class ImportManager @Inject constructor(
                 val id = try {
                     repository.importCapture(item)
                 } catch (e: Exception) {
-                    item.attachment?.let { file(it).delete() }
+                    item.attachment?.let(vault::remove)
                     throw e
                 }
                 if (id == -1L) {
-                    item.attachment?.let { file(it).delete() }
+                    item.attachment?.let(vault::remove)
                     duplicate++
                 } else {
                     if (item.stage == ProcessingStage.WAITING) enqueue(id)
@@ -120,7 +122,13 @@ class ImportManager @Inject constructor(
         ImportReport(added, duplicate, rejected)
     }
 
-    suspend fun resumePending() { repository.pendingImports().forEach(::enqueue) }
+    suspend fun resumePending() {
+        repository.pendingImports().forEach(::enqueue)
+    }
+
+    suspend fun migrateAttachments() = withContext(Dispatchers.IO) {
+        vault.migrate(repository.attachmentKeys())
+    }
     fun enqueue(id: Long) {
         val request = OneTimeWorkRequestBuilder<TextWorker>().setInputData(workDataOf(WORK_ID to id)).build()
         work.enqueueUniqueWork("capture-text-$id", ExistingWorkPolicy.KEEP, request)
@@ -131,10 +139,11 @@ class ImportManager @Inject constructor(
         return File(folder, key)
     }
 
-    fun fileUri(key: String): Uri = FileProvider.getUriForFile(context, "${context.packageName}.captures", file(key))
+    fun stagingUri(key: String): Uri = FileProvider.getUriForFile(context, "${context.packageName}.captures", file(key))
+    fun fileUri(key: String): Uri = AttachmentProvider.uri(context, key)
 
     private fun stageFile(uri: Uri, origin: String): CapturedItem {
-        require(uri.scheme == "content" && uri.authority != "${context.packageName}.captures")
+        require(uri.scheme == "content" && uri.authority != "${context.packageName}.originals")
         val mime = resolver.getType(uri)?.lowercase().orEmpty()
         val kind = when {
             mime in setOf("image/png", "image/jpeg", "image/webp", "image/heic", "image/heif") -> CaptureKind.SCREENSHOT
@@ -146,47 +155,42 @@ class ImportManager @Inject constructor(
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
             ?.substringAfterLast('/')?.substringAfterLast('\\')
             ?.filterNot { it.isISOControl() }?.take(120)?.takeIf(String::isNotBlank) ?: kind.label
-        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Storage unavailable")
         val name = UUID.randomUUID().toString()
-        val output = file(name)
-        val hash = MessageDigest.getInstance("SHA-256")
-        try {
-            val input = resolver.openInputStream(uri) ?: throw IOException("Couldn't open file")
-            input.use { source ->
-                DigestOutputStream(output.outputStream(), hash).use { destination ->
-                    val buffer = ByteArray(32 * 1024)
-                    var total = 0L
-                    while (true) {
-                        val count = source.read(buffer)
-                        if (count == -1) break
-                        total += count
-                        if (total > MAX_FILE_BYTES) throw IOException("File too large")
-                        destination.write(buffer, 0, count)
-                    }
-                    if (total == 0L) throw IOException("Empty file")
-                }
+        val input = resolver.openInputStream(uri) ?: throw IOException("Couldn't open file")
+        val bytes = input.use { source ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = source.read(buffer)
+                if (count == -1) break
+                if (output.size() + count > AttachmentLimit) throw IOException("File too large")
+                output.write(buffer, 0, count)
             }
-            validateContent(output, kind, mime)
+            output.toByteArray()
+        }
+        try {
+            validateContent(bytes, kind, mime)
+            val fingerprint = "file:" + digest(bytes)
+            vault.write(name, bytes)
             return CapturedItem(
                 title = filename, body = "", createdAt = clock.millis(), origin = origin,
-                kind = kind, mime = mime, attachment = name, fingerprint = "file:" + hex(hash.digest()),
+                kind = kind, mime = mime, attachment = name, fingerprint = fingerprint,
                 stage = if (kind == CaptureKind.AUDIO) ProcessingStage.READY else ProcessingStage.WAITING
             )
-        } catch (e: Exception) {
-            output.delete()
-            throw e
+        } finally {
+            bytes.fill(0)
         }
     }
 
-    private fun validateContent(file: File, kind: CaptureKind, mime: String) {
+    private fun validateContent(bytes: ByteArray, kind: CaptureKind, mime: String) {
         when {
             kind == CaptureKind.SCREENSHOT -> {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(file.path, bounds)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Invalid image")
             }
             mime == "application/pdf" -> {
-                val header = ByteArray(5).also { data -> DataInputStream(file.inputStream()).use { it.readFully(data) } }
+                val header = bytes.take(5).toByteArray()
                 if (!header.contentEquals("%PDF-".encodeToByteArray())) throw IOException("Invalid PDF")
             }
         }
@@ -212,21 +216,17 @@ class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val item = repository.getCapture(id) ?: return@withContext Result.success()
         if (item.stage != ProcessingStage.WAITING) return@withContext Result.success()
         try {
-            val file = entry.imports().file(checkNotNull(item.attachment))
+            val vault = entry.imports().vault
+            val attachment = checkNotNull(item.attachment)
             val language = entry.ocr().language.first()
-            val text = when {
-                item.kind == CaptureKind.SCREENSHOT -> LocalTextRecognition.image(file, applicationContext, language)
-                item.mime == "application/pdf" -> LocalTextRecognition.pdf(file, applicationContext, language)
-                else -> file.inputStream().reader(Charsets.UTF_8).use { reader ->
-                    val buffer = CharArray(MAX_TEXT)
-                    var length = 0
-                    while (length < buffer.size) {
-                        val count = reader.read(buffer, length, buffer.size - length)
-                        if (count < 0) break
-                        length += count
-                    }
-                    String(buffer, 0, length)
-                }
+            val text = if (item.mime == "application/pdf") {
+                LocalTextRecognition.pdf(vault.open(attachment), applicationContext, language)
+            } else {
+                val bytes = vault.read(attachment)
+                try {
+                    if (item.kind == CaptureKind.SCREENSHOT) LocalTextRecognition.image(bytes, applicationContext, language)
+                    else bytes.decodeToString(endIndex = minOf(bytes.size, MAX_TEXT))
+                } finally { bytes.fill(0) }
             }
             repository.finishImport(id, text.take(MAX_TEXT))
             Result.success()
@@ -240,18 +240,20 @@ class TextWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 }
 
 object LocalTextRecognition {
-    suspend fun image(file: File, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String {
+    suspend fun image(file: File, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String =
+        image(file.readBytes(), context, language)
+
+    suspend fun image(bytes: ByteArray, context: Context? = null, language: OcrLanguage = OcrLanguage.LATIN): String {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2600) sample *= 2
-        val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: throw IOException("Invalid image")
         return recognize(bitmap, context, language)
     }
 
-    suspend fun pdf(file: File, context: Context, language: OcrLanguage): String {
-        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    suspend fun pdf(descriptor: ParcelFileDescriptor, context: Context, language: OcrLanguage): String {
         val renderer = try {
             PdfRenderer(descriptor)
         } catch (e: Exception) {

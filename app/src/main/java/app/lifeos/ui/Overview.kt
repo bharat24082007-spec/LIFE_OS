@@ -66,7 +66,8 @@ fun TodayScreen(
     actions: () -> Unit,
     inbox: () -> Unit,
     complete: (Long) -> Unit,
-    briefing: () -> Unit
+    briefing: () -> Unit,
+    planner: () -> Unit
 ) {
     val time by produceState(ZonedDateTime.now()) {
         while (true) {
@@ -102,7 +103,7 @@ fun TodayScreen(
             }
             BriefingCard(summary, briefing)
         }
-        item { SectionHeading("Due today & overdue", "All tasks", actions) }
+        item { SectionHeading("Due today & overdue", "Plan", planner) }
         when (tasks) {
             Load.Loading -> item { LoadingPanel() }
             Load.Error -> item { EmptyPanel("Tasks couldn’t load", "Reopen LifeOS to try again.") }

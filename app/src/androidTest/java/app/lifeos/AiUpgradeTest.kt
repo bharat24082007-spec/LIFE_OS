@@ -13,6 +13,7 @@ import app.lifeos.ai.parseChunk
 import app.lifeos.ai.secureEndpoint
 import app.lifeos.data.ConversationMigration
 import app.lifeos.data.IntelligenceMigration
+import app.lifeos.data.AutomationMigration
 import app.lifeos.data.LifeDatabase
 import app.lifeos.privacy.EncryptedDatabaseFactory
 import java.time.Clock
@@ -51,7 +52,7 @@ class AiUpgradeTest {
             db.execSQL("INSERT INTO capture_search(capture_search) VALUES ('rebuild')")
         }
         val database = Room.databaseBuilder(context, LifeDatabase::class.java, encrypted)
-            .openHelperFactory(EncryptedDatabaseFactory(context, legacy)).addMigrations(ConversationMigration, IntelligenceMigration).build()
+            .openHelperFactory(EncryptedDatabaseFactory(context, legacy)).addMigrations(ConversationMigration, IntelligenceMigration, AutomationMigration).build()
         try {
             assertEquals("Migration fixture", database.captures().get(1)?.title)
             val store = ConversationStore(database, Clock.systemUTC())
