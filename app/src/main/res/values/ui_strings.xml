@@ -1,0 +1,22 @@
+<resources>
+    <string name="nav_today">Today</string>
+    <string name="nav_inbox">Inbox</string>
+    <string name="nav_memory">Memory</string>
+    <string name="nav_actions">Actions</string>
+    <string name="nav_ai">AI</string>
+    <string name="greeting_morning">Good morning.</string>
+    <string name="greeting_afternoon">Good afternoon.</string>
+    <string name="greeting_evening">Good evening.</string>
+    <string name="settings_title">Settings</string>
+    <string name="language_title">Interface language</string>
+    <string name="capture_label">Capture</string>
+    <string name="new_task_label">New task</string>
+    <string name="global_search_label">Global search</string>
+    <string name="back_label">Back</string>
+    <string name="open_brief_label">View briefing</string>
+    <string name="today_deadlines_label">Due today &amp; overdue</string>
+    <string name="recent_captures_label">Recently captured</string>
+    <string name="memory_title">Memory</string>
+    <string name="actions_title">Action Centre</string>
+    <string name="inbox_title">Smart Inbox</string>
+</resources>

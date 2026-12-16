@@ -260,6 +260,10 @@ internal fun parseDueDay(value: String): Long? {
 
 enum class Appearance(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
 
+enum class InterfaceLanguage(val tag: String?, val label: String) {
+    SYSTEM(null, "System"), ENGLISH("en", "English"), HINDI("hi", "हिन्दी"), TELUGU("te", "తెలుగు")
+}
+
 private val Context.settings by preferencesDataStore(name = "appearance")
 
 @Singleton
@@ -267,17 +271,22 @@ class AppearanceRepository @Inject constructor(@ApplicationContext context: Cont
     private val settings = context.settings
     private val appearance = stringPreferencesKey("appearance")
     private val dynamic = booleanPreferencesKey("dynamic_color")
+    private val language = stringPreferencesKey("interface_language")
 
     val preferences = settings.data.catch {
         if (it is IOException) emit(emptyPreferences()) else throw it
     }.map {
-        Appearance.entries.firstOrNull { mode -> mode.name == it[appearance] }?.let { mode ->
-            DisplayPreferences(mode, it[dynamic] ?: false)
-        } ?: DisplayPreferences(dynamic = it[dynamic] ?: false)
+        DisplayPreferences(
+            Appearance.entries.firstOrNull { mode -> mode.name == it[appearance] } ?: Appearance.SYSTEM,
+            it[dynamic] ?: false,
+            InterfaceLanguage.entries.firstOrNull { option -> option.name == it[language] } ?: InterfaceLanguage.SYSTEM
+        )
     }
 
     suspend fun setAppearance(mode: Appearance) { settings.edit { it[appearance] = mode.name } }
     suspend fun setDynamic(enabled: Boolean) { settings.edit { it[dynamic] = enabled } }
+    suspend fun setLanguage(option: InterfaceLanguage) { settings.edit { it[language] = option.name } }
 }
 
-data class DisplayPreferences(val appearance: Appearance = Appearance.SYSTEM, val dynamic: Boolean = false)
+data class DisplayPreferences(val appearance: Appearance = Appearance.SYSTEM, val dynamic: Boolean = false,
+    val language: InterfaceLanguage = InterfaceLanguage.SYSTEM)

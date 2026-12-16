@@ -1,0 +1,22 @@
+<resources>
+    <string name="nav_today">ఈ రోజు</string>
+    <string name="nav_inbox">ఇన్‌బాక్స్</string>
+    <string name="nav_memory">జ్ఞాపకాలు</string>
+    <string name="nav_actions">పనులు</string>
+    <string name="nav_ai">ఏఐ</string>
+    <string name="greeting_morning">శుభోదయం.</string>
+    <string name="greeting_afternoon">శుభ మధ్యాహ్నం.</string>
+    <string name="greeting_evening">శుభ సాయంత్రం.</string>
+    <string name="settings_title">సెట్టింగ్‌లు</string>
+    <string name="language_title">ఇంటర్‌ఫేస్ భాష</string>
+    <string name="capture_label">సేవ్ చేయండి</string>
+    <string name="new_task_label">కొత్త పని</string>
+    <string name="global_search_label">అన్నింటిలో వెతకండి</string>
+    <string name="back_label">వెనక్కి</string>
+    <string name="open_brief_label">సారాంశం చూడండి</string>
+    <string name="today_deadlines_label">ఈ రోజు గడువు మరియు మించినవి</string>
+    <string name="recent_captures_label">ఇటీవల సేవ్ చేసినవి</string>
+    <string name="memory_title">జ్ఞాపకాలు</string>
+    <string name="actions_title">పనుల కేంద్రం</string>
+    <string name="inbox_title">స్మార్ట్ ఇన్‌బాక్స్</string>
+</resources>

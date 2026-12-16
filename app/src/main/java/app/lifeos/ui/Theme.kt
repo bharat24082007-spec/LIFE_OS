@@ -76,5 +76,5 @@ fun LifeTheme(display: DisplayPreferences, content: @Composable () -> Unit) {
             }
         }
     }
-    MaterialTheme(colorScheme = colors, typography = Type, content = content)
+    InterfaceStrings(display.language) { MaterialTheme(colorScheme = colors, typography = Type, content = content) }
 }

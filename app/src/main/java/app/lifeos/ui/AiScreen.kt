@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lifeos.ai.AiViewModel
 import app.lifeos.ai.ProviderKind
 import app.lifeos.ai.ProviderSettings
+import app.lifeos.ai.NanoStatus
 import app.lifeos.data.Priority
 
 @Composable
@@ -131,15 +132,15 @@ fun AiScreen(
     pending?.let { draft ->
         AlertDialog(
             onDismissRequest = ai::cancelPreview,
-            title = { Text("Send to ${draft.provider}?") },
+            title = { Text(if (draft.local) "Process with Gemini Nano?" else "Send to ${draft.provider}?") },
             text = {
                 Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(draft.destination, style = MaterialTheme.typography.labelLarge)
+                    Text(if (draft.local) "On this device" else draft.destination, style = MaterialTheme.typography.labelLarge)
                     Text(draft.userContent)
                 }
             },
-            confirmButton = { TextButton(onClick = ai::approve) { Text("Send once") } },
+            confirmButton = { TextButton(onClick = ai::approve) { Text(if (draft.local) "Process once" else "Send once") } },
             dismissButton = { TextButton(onClick = ai::answerOffline) { Text("Answer offline") } }
         )
     }
@@ -177,6 +178,7 @@ fun AiScreen(
 fun AiSettingsScreen(ai: AiViewModel) {
     val saved by ai.settings.collectAsStateWithLifecycle()
     val models by ai.availableModels.collectAsStateWithLifecycle()
+    val nano by ai.nanoStatus.collectAsStateWithLifecycle()
     val status by ai.status.collectAsStateWithLifecycle()
     val busy by ai.busy.collectAsStateWithLifecycle()
     var kind by rememberSaveable(saved) { mutableStateOf(saved.kind) }
@@ -198,15 +200,15 @@ fun AiSettingsScreen(ai: AiViewModel) {
             }
         }
         if (kind != ProviderKind.OFFLINE) {
-            if (kind != ProviderKind.BRIDGE) item {
+            if (kind !in setOf(ProviderKind.BRIDGE, ProviderKind.NANO)) item {
                 OutlinedTextField(url, { url = it.take(280) }, Modifier.fillMaxWidth(), enabled = !kind.fixedUrl && !busy,
                     label = { Text("HTTPS base URL") }, singleLine = true)
             }
-            item {
+            if (kind != ProviderKind.NANO) item {
                 OutlinedTextField(model, { model = it.take(180) }, Modifier.fillMaxWidth(),
                     label = { Text("Model ID") }, singleLine = true)
             }
-            if (kind != ProviderKind.BRIDGE) item {
+            if (kind !in setOf(ProviderKind.BRIDGE, ProviderKind.NANO)) item {
                 OutlinedTextField(key, { key = it.take(512) }, Modifier.fillMaxWidth(), label = {
                     Text(if (kind == saved.kind && saved.hasKey && !clear) "API key saved" else "API key")
                 }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
@@ -231,9 +233,12 @@ fun AiSettingsScreen(ai: AiViewModel) {
                     key = ""
                 }) { Text("Save") }
                 if (saved.kind != ProviderKind.OFFLINE) FilledTonalButton(enabled = !busy, onClick = { ai.testConnection() }) {
-                    Text("Test saved connection")
+                    Text(if (saved.kind == ProviderKind.NANO) "Check device support" else "Test saved connection")
                 }
             }
+        }
+        if (kind == ProviderKind.NANO && nano == NanoStatus.DOWNLOADABLE) item {
+            TextButton(onClick = { ai.downloadNano() }, enabled = !busy) { Text("Download Gemini Nano") }
         }
         status?.let { item { Text(it) } }
         items(models, key = { it }) { id -> TextButton(onClick = { model = id }) { Text(id) } }

@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import app.lifeos.data.Appearance
+import app.lifeos.data.InterfaceLanguage
+import app.lifeos.R
 import app.lifeos.capture.CaptureCategory
 import app.lifeos.capture.OcrLanguage
 import app.lifeos.data.CaptureKind
@@ -66,7 +68,7 @@ fun InboxScreen(captures: Load<List<CapturedItem>>, open: (Long) -> Unit, model:
     var query by rememberSaveable { mutableStateOf("") }
     val results = captureResults(query, captures, model)
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("Smart Inbox", "Capture and organize what you want to keep.") }
+        item { PageTitle(uiText(R.string.inbox_title), "Capture and organize what you want to keep.") }
         item { SearchInput(query, { query = it }, "Search inbox") }
         item { ChoiceChips(InboxFilter.entries, filter, { it.label }, { filter = it }) }
         when (results) {
@@ -107,7 +109,7 @@ fun MemoryScreen(
     val hits = captureResults(query, captures, model)
     val taskResults = taskResults(query, tasks, model)
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!searchOnly) item { PageTitle("Memory", "Find your notes and tasks in one place.") }
+        if (!searchOnly) item { PageTitle(uiText(R.string.memory_title), "Find your notes and tasks in one place.") }
         item { SearchInput(query, { query = it }, "Search saved information") }
         item {
             TextButton(onClick = { showFilters = true }) { Text("Filters") }
@@ -205,7 +207,7 @@ fun ActionsScreen(tasks: Load<List<Task>>, open: (Long) -> Unit, state: (Long, T
     var filter by rememberSaveable { mutableStateOf(TaskFilter.OPEN) }
     var commitments by rememberSaveable { mutableStateOf(false) }
     LazyColumn(contentPadding = ScreenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { PageTitle("Action Centre", "Manage what you need to do.") }
+        item { PageTitle(uiText(R.string.actions_title), "Manage what you need to do.") }
         item {
             ChoiceChips(listOf(false, true), commitments, { if (it) "Commitments" else "All actions" }, { commitments = it })
         }
@@ -269,6 +271,8 @@ fun SettingsScreen(display: DisplayPreferences, model: LifeViewModel, plan: () -
                 Switch(display.dynamic, { model.dynamic(it) })
             }
         }
+        item { SectionHeading(uiText(R.string.language_title)) }
+        item { ChoiceChips(InterfaceLanguage.entries, display.language, { it.label }, { model.language(it) }) }
         item { SectionHeading("Screenshot and PDF OCR") }
         item { ChoiceChips(OcrLanguage.entries, ocr, { it.label }, { model.ocrLanguage(it) }) }
         item { TextButton(onClick = plan) { Text("Planner, focus and automations") } }

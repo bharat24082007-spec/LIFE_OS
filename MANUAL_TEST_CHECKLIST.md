@@ -14,5 +14,6 @@ Run on a test device with synthetic notes and notifications. Keep the verified M
 - [ ] Verify original screenshot, PDF and audio attachments before and after an encrypted attachment migration from a V1 installation.
 - [ ] Pair Android with the Windows companion on a test network with the Windows executable. Reject a wrong code and certificate, revoke the device, and retry access.
 - [ ] Transfer multiple files across both devices, interrupt an active transfer, compare integrity hashes, and verify duplicate filenames.
+- [ ] On a compatible device, verify Gemini Nano availability, explicitly download the model if offered, and generate a cited answer with networking off. Check rule-based fallback on an unsupported phone.
 - [ ] Check a configured Ollama server for model discovery, timeout and interrupted streaming. Keep the service authenticated and HTTPS protected.
 - [ ] Use the app over a normal day to check battery use during capture, reminders, OCR, networking and background work.

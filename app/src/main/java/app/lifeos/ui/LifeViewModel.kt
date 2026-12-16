@@ -32,6 +32,7 @@ import app.lifeos.capture.ImportManager
 import androidx.lifecycle.viewModelScope
 import app.lifeos.data.Appearance
 import app.lifeos.data.AppearanceRepository
+import app.lifeos.data.InterfaceLanguage
 import app.lifeos.data.DisplayPreferences
 import app.lifeos.data.LifeRepository
 import app.lifeos.data.Priority
@@ -292,6 +293,9 @@ class LifeViewModel @Inject constructor(
         if (state == TaskState.COMPLETED || state == TaskState.DISMISSED) reminderScheduler.cancel(id)
     }
     fun appearance(mode: Appearance) = perform("Couldn’t change appearance.") { appearanceRepository.setAppearance(mode) }
+    fun language(option: InterfaceLanguage) = perform("Couldn’t update the interface language.") {
+        appearanceRepository.setLanguage(option)
+    }
     fun dynamic(enabled: Boolean) = perform("Couldn’t change appearance.") { appearanceRepository.setDynamic(enabled) }
 
     private fun perform(error: String, operation: suspend () -> Unit) = viewModelScope.launch {

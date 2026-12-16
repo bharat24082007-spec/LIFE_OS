@@ -4,7 +4,8 @@
 
 - [x] **A — Baseline.** Rerun the MVP APK, JVM and isolated emulator tests, including the SQLCipher upgrade fixture. Tag the verified commit. Review lint, replayability and public repository contents.
 - [x] **B — Personal intelligence milestone.** Add opt-in AI providers, encrypted credentials, local retrieval, per-request review, streaming, conversation persistence, memory filters, related captures, commitments, and Hindi and Telugu OCR.
-- [ ] Extend intelligence with semantic embedding retrieval, Gemini Nano or another native model, richer action proposals, custom collections and complete UI localization.
+- [x] Add a guarded Gemini Nano integration and independent English, Hindi and Telugu localization for primary navigation and dashboard labels.
+- [ ] Extend intelligence with semantic embedding retrieval, richer action proposals, custom collections, and translation coverage across all screens.
 - [x] **C — Daily productivity milestone.** Add camera and voice capture, PDF text extraction with OCR fallback, QR/barcode capture, date-grouped planning, events and overlap reviews, AutoLife rules, and summary widgets.
 - [ ] Expand AutoLife to location, battery and charging triggers, and add explicit weekdays, time windows and device-specific verification.
 - [x] **D — Privacy milestone.** Encrypt original attachments and migrate existing data safely. Add a portable encrypted restore with integrity checks for captures, tasks and events.

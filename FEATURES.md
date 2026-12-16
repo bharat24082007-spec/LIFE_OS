@@ -14,4 +14,6 @@
 | Encrypted originals and portable capture/task backups | Implemented and automatically verified with migration, restore and tamper fixtures |
 | Windows Bridge and guarded Ollama proxy | Implemented. TLS, replay, revoke and file transfer fixtures passed. Live Ollama requires a local server and model |
 | Events, conflict review, camera, barcodes, PDF text and voice recording | Implemented. Camera and real microphone input require physical-device verification |
-| Android on-device language-model runtime and semantic embeddings | Open in the V2 roadmap |
+| Gemini Nano | Implemented behind a device availability check. Actual model generation requires compatible hardware |
+| English, Hindi and Telugu navigation and dashboard labels | Implemented with independent app language selection |
+| Semantic embeddings and translation of all screens | Open in the V2 roadmap |

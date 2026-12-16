@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import app.lifeos.data.CapturedItem
+import app.lifeos.R
 import app.lifeos.data.Priority
 import app.lifeos.data.Task
 import app.lifeos.data.TaskState
@@ -87,9 +88,9 @@ fun TodayScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = MaterialTheme.typography.labelLarge,
+                Text(time.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", uiLocale())), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
-                Text(greeting(time.hour), style = MaterialTheme.typography.displaySmall)
+                Text(uiText(greeting(time.hour)), style = MaterialTheme.typography.displaySmall)
             }
         }
         item {
@@ -103,7 +104,7 @@ fun TodayScreen(
             }
             BriefingCard(summary, briefing)
         }
-        item { SectionHeading("Due today & overdue", "Plan", planner) }
+        item { SectionHeading(uiText(R.string.today_deadlines_label), "Plan", planner) }
         when (tasks) {
             Load.Loading -> item { LoadingPanel() }
             Load.Error -> item { EmptyPanel("Tasks couldn’t load", "Reopen LifeOS to try again.") }
@@ -126,7 +127,7 @@ fun TodayScreen(
                 TaskRow(task, { openTask(task.id) })
             }
         }
-        item { SectionHeading("Recently captured", "Inbox", inbox) }
+        item { SectionHeading(uiText(R.string.recent_captures_label), uiText(R.string.nav_inbox), inbox) }
         when (captures) {
             Load.Loading -> item { LoadingPanel() }
             Load.Error -> item { EmptyPanel("Captures couldn’t load", "Reopen LifeOS to try again.") }
@@ -140,9 +141,9 @@ fun TodayScreen(
 }
 
 internal fun greeting(hour: Int) = when (hour) {
-    in 0..11 -> "Good morning."
-    in 12..16 -> "Good afternoon."
-    else -> "Good evening."
+    in 0..11 -> R.string.greeting_morning
+    in 12..16 -> R.string.greeting_afternoon
+    else -> R.string.greeting_evening
 }
 
 @Composable
@@ -165,7 +166,7 @@ private fun BriefingCard(summary: String, openTasks: () -> Unit) {
                 Text("Day at a glance", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(summary, style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = openTasks, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Text("View briefing")
+                    Text(uiText(R.string.open_brief_label))
                 }
             }
         }

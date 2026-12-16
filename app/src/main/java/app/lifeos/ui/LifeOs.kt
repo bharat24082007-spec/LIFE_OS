@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.lifeos.capture.ImportBatch
 import app.lifeos.ai.AiViewModel
+import app.lifeos.R
 import app.lifeos.automation.AutomationViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -71,12 +72,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.lifeos.data.TaskState
 
-private enum class Destination(val route: String, val label: String, val icon: ImageVector) {
-    TODAY("today", "Today", Icons.Outlined.DateRange),
-    INBOX("inbox", "Inbox", Icons.AutoMirrored.Outlined.List),
-    MEMORY("memory", "Memory", Icons.Outlined.FavoriteBorder),
-    ACTIONS("actions", "Actions", Icons.Outlined.CheckCircle),
-    AI("ai", "AI", Icons.Outlined.Search)
+private enum class Destination(val route: String, val label: Int, val icon: ImageVector) {
+    TODAY("today", R.string.nav_today, Icons.Outlined.DateRange),
+    INBOX("inbox", R.string.nav_inbox, Icons.AutoMirrored.Outlined.List),
+    MEMORY("memory", R.string.nav_memory, Icons.Outlined.FavoriteBorder),
+    ACTIONS("actions", R.string.nav_actions, Icons.Outlined.CheckCircle),
+    AI("ai", R.string.nav_ai, Icons.Outlined.Search)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
@@ -89,6 +90,11 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: "today"
+        val backLabel = uiText(R.string.back_label)
+        val settingsLabel = uiText(R.string.settings_title)
+        val globalSearchLabel = uiText(R.string.global_search_label)
+        val captureLabel = uiText(R.string.capture_label)
+        val newTaskLabel = uiText(R.string.new_task_label)
         val active = Destination.entries.firstOrNull { it.route == route }
         val snackbar = remember { SnackbarHostState() }
         val back: () -> Unit = { nav.popBackStack() }
@@ -186,7 +192,7 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
                                 Text("LifeOS", fontWeight = FontWeight.Bold)
                             }
                         } else Text(when (route) {
-                            "settings" -> "Settings"
+                            "settings" -> settingsLabel
                             "ai-settings" -> "AI settings"
                             "automations" -> "Automations"
                             "planner" -> "Plan"
@@ -206,19 +212,19 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
                     },
                     navigationIcon = {
                         if (active == null) IconButton(onClick = back) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, backLabel)
                         }
                     },
                     actions = {
                         if (active != null) {
                             IconButton(
                                 onClick = { nav.navigate("search") },
-                                modifier = Modifier.testTag("global-search").semantics { contentDescription = "Global search" }
+                                modifier = Modifier.testTag("global-search").semantics { contentDescription = globalSearchLabel }
                             ) {
                                 Icon(Icons.Outlined.Search, null)
                             }
                             IconButton(onClick = { nav.navigate("settings") }) {
-                                Icon(Icons.Outlined.Settings, "Settings")
+                                Icon(Icons.Outlined.Settings, settingsLabel)
                             }
                         }
                     }
@@ -232,7 +238,7 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
                             selected = active == destination,
                             onClick = { select(destination) },
                             icon = { Icon(destination.icon, null) },
-                            label = { Text(destination.label) }
+                            label = { Text(uiText(destination.label)) }
                         )
                     }
                 }
@@ -240,10 +246,10 @@ fun LifeOs(model: LifeViewModel, ai: AiViewModel, automation: AutomationViewMode
             floatingActionButton = {
                 when (active) {
                     Destination.TODAY, Destination.INBOX -> ExtendedFloatingActionButton(
-                        modifier = Modifier.testTag("capture").semantics { contentDescription = "Capture" }, onClick = { showCapture = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("Capture") }
+                        modifier = Modifier.testTag("capture").semantics { contentDescription = captureLabel }, onClick = { showCapture = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text(captureLabel) }
                     )
                     Destination.ACTIONS -> ExtendedFloatingActionButton(
-                        modifier = Modifier.testTag("new-task").semantics { contentDescription = "New task" }, onClick = task, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New task") }
+                        modifier = Modifier.testTag("new-task").semantics { contentDescription = newTaskLabel }, onClick = task, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text(newTaskLabel) }
                     )
                     else -> Unit
                 }

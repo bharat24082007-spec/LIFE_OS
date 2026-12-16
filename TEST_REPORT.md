@@ -24,3 +24,14 @@ The Android debug APK built, verified with `apksigner`, passed ZIP alignment che
 
 Four Windows tests passed, covering certificate validation, single-use pairing, revocation, file integrity and names, interrupted uploads, and Ollama proxy availability. The packaged x64 executable initialized Tk and generated and loaded its TLS certificate in a launch smoke test. Physical-device camera and audio checks, third-party AI credentials, and real Ollama hardware remain outside this verification.
 
+## V2 preview build
+
+The final Android build is version 0.2.0, targeting API 36 with a minimum of API 26. All 18 JVM tests passed, along with 24 offline Android tests and one Android-to-Windows TLS integration test run separately against the Windows fixture. The Android suite verified language-specific resources, regional OCR and search, the unavailable Gemini Nano fallback, and Room upgrades from the MVP. Live Gemini Nano generation needs supported hardware. Android Lint reported 0 errors, 23 warnings and 1 hint.
+
+The Windows suite passed five tests, including an authenticated streaming Ollama fixture. The unsigned Windows x64 package passed its isolated startup and certificate smoke test. The signed Android debug APK passed signature and ZIP alignment checks. The arm64 and x86_64 native load segments also have at least 16 KiB ELF alignment.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `app/build/outputs/apk/debug/app-debug.apk` | `ed69d687603392c40645bdff09d46441ada7e131941595dad93533880f5e1f90` |
+| `bridge/dist/LifeOSBridge.exe` | `beb131271bf9ff91b8ee3511d7b1d96b8d34fd16e5349a6393295e2298045a17` |
+

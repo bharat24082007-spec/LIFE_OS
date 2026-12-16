@@ -1,0 +1,22 @@
+<resources>
+    <string name="nav_today">आज</string>
+    <string name="nav_inbox">इनबॉक्स</string>
+    <string name="nav_memory">स्मृतियाँ</string>
+    <string name="nav_actions">कार्य</string>
+    <string name="nav_ai">एआई</string>
+    <string name="greeting_morning">सुप्रभात।</string>
+    <string name="greeting_afternoon">शुभ दोपहर।</string>
+    <string name="greeting_evening">शुभ संध्या।</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="language_title">इंटरफ़ेस की भाषा</string>
+    <string name="capture_label">सहेजें</string>
+    <string name="new_task_label">नया कार्य</string>
+    <string name="global_search_label">सभी में खोजें</string>
+    <string name="back_label">वापस</string>
+    <string name="open_brief_label">सारांश देखें</string>
+    <string name="today_deadlines_label">आज देय और समय पार</string>
+    <string name="recent_captures_label">हाल में सहेजा गया</string>
+    <string name="memory_title">स्मृतियाँ</string>
+    <string name="actions_title">कार्य केंद्र</string>
+    <string name="inbox_title">स्मार्ट इनबॉक्स</string>
+</resources>

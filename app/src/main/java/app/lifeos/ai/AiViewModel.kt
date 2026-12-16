@@ -22,7 +22,8 @@ class AiViewModel @Inject constructor(
     private val offline: LifeAi,
     private val remote: RemoteAi,
     private val settingsStore: ProviderSettingsStore,
-    private val history: ConversationStore
+    private val history: ConversationStore,
+    private val nano: NanoRuntime
 ) : ViewModel() {
     private val current = MutableStateFlow<Long?>(null)
     private val configuration = MutableStateFlow(ProviderSettings())
@@ -30,6 +31,8 @@ class AiViewModel @Inject constructor(
     private val approval = MutableStateFlow<RemoteDraft?>(null)
     private val partial = MutableStateFlow("")
     private val notice = MutableStateFlow<String?>(null)
+    private val nanoAvailability = MutableStateFlow<NanoStatus?>(null)
+    val nanoStatus = nanoAvailability.asStateFlow()
     private val discovered = MutableStateFlow<List<String>>(emptyList())
     private var generation: Job? = null
     private var lastQuestion: String? = null
@@ -70,8 +73,19 @@ class AiViewModel @Inject constructor(
     }
 
     fun testConnection() = run("Couldn’t list models. Check the HTTPS address, credentials, and endpoint compatibility.") {
-        discovered.value = remote.discover()
-        notice.value = "Connected. Found ${discovered.value.size} models."
+        if (configuration.value.kind == ProviderKind.NANO) {
+            nanoAvailability.value = nano.status()
+            notice.value = nanoAvailability.value?.label
+        } else {
+            discovered.value = remote.discover()
+            notice.value = "Connected. Found ${discovered.value.size} models."
+        }
+    }
+
+    fun downloadNano() = run("Android could not download Gemini Nano.") {
+        nano.download()
+        nanoAvailability.value = nano.status()
+        notice.value = nanoAvailability.value?.label
     }
 
     fun select(id: Long?) {

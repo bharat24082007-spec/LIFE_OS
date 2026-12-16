@@ -1,6 +1,7 @@
 import base64
 from contextlib import contextmanager
 import http.client
+import io
 import json
 from pathlib import Path
 import ssl
@@ -108,6 +109,18 @@ class BridgeTest(unittest.TestCase):
             bridge.ollama = True
             with patch("urllib.request.OpenerDirector.open", side_effect=OSError):
                 self.assertEqual(request(port, trust, "GET", "/api/tags", token=token)[0], 503)
+
+    def test_ollama_stream_stays_inside_authenticated_proxy(self):
+        with running() as (bridge, _, port, trust, _):
+            bridge.ollama = True
+            token = self.token(bridge)
+            frame = b'{"message":{"content":"fixture"},"done":true}\n'
+            with patch("urllib.request.OpenerDirector.open", return_value=io.BytesIO(frame)) as local:
+                self.assertEqual(request(port, trust, "POST", "/api/chat", {"model": "fixture"})[0], 401)
+                self.assertFalse(local.called)
+                status, body = request(port, trust, "POST", "/api/chat", {"model": "fixture"}, token)
+                self.assertEqual((status, body), (200, frame))
+                self.assertEqual(local.call_args.args[0].full_url, "http://127.0.0.1:11434/api/chat")
 
     @staticmethod
     def token(bridge):

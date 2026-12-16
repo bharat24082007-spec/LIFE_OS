@@ -10,6 +10,7 @@
 - Encrypted original attachments and added password-protected backup and restore for captures, tasks and events.
 - Added an event planner, PDF text and scanned-page extraction, camera capture, local voice recording and QR/barcode detection.
 - Added Windows Bridge pairing and transfers, device status, and paired Ollama access.
+- Added optional Gemini Nano on supported devices and independent English, Hindi and Telugu selection for primary interface labels.
 
 ## V1 MVP
 

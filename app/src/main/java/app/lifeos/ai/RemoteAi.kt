@@ -36,17 +36,19 @@ class RemoteDraft internal constructor(
 ) {
     val destination get() = connection.settings.url
     val provider get() = connection.settings.kind.label
+    val local get() = connection.settings.kind == ProviderKind.NANO
 }
 
 @Singleton
-class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, private val retriever: MemoryRetriever, private val bridge: BridgeClient) {
+class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, private val retriever: MemoryRetriever, private val bridge: BridgeClient, private val nano: NanoRuntime) {
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).build()
 
     suspend fun prepare(question: String): RemoteDraft? {
         val (connection, pin) = connection()
         if (connection.settings.kind == ProviderKind.OFFLINE) return null
-        check(connection.settings.model.isNotBlank()) { "Select a model in AI settings." }
+        if (connection.settings.kind == ProviderKind.NANO) check(nano.status() == NanoStatus.AVAILABLE)
+        else check(connection.settings.model.isNotBlank()) { "Select a model in AI settings." }
         val grounding = retriever.retrieve(question)
         val references = mutableListOf<Reference>()
         val sources = buildString {
@@ -109,6 +111,7 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
                     ProviderKind.OPENAI, ProviderKind.COMPATIBLE -> value.optString("id")
                     ProviderKind.OLLAMA, ProviderKind.BRIDGE -> value.optString("name")
                     ProviderKind.GEMINI -> value.optString("name").removePrefix("models/")
+                    ProviderKind.NANO -> ""
                 }.takeIf { it.isNotBlank() && it.length <= 180 && it.none(Char::isISOControl) }
             }.distinct()
         }
@@ -118,6 +121,7 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
         val connection = draft.connection
         val settings = connection.settings
         val kind = settings.kind
+        if (kind == ProviderKind.NANO) return cited(nano.generate("$RULES\n${draft.userContent}", settings.timeoutSeconds, progress), draft)
         val builder: Request.Builder
         val payload: JSONObject
         if (kind == ProviderKind.GEMINI) {
@@ -156,11 +160,14 @@ class RemoteAi @Inject constructor(private val store: ProviderSettingsStore, pri
                 }
             }
             if (result.isEmpty()) throw IOException("Provider returned no text")
-            val answer = result.toString()
-            val indices = Regex("""\[(\d{1,3})]""").findAll(answer).mapNotNull { it.groupValues[1].toIntOrNull() }
-            val cited = indices.distinct().mapNotNull { draft.sources.getOrNull(it - 1) }.toList()
-            AiResponse(answer, cited)
+            cited(result.toString(), draft)
         }
+    }
+
+    private fun cited(answer: String, draft: RemoteDraft): AiResponse {
+        val indices = Regex("""\[(\d{1,3})]""").findAll(answer).mapNotNull { it.groupValues[1].toIntOrNull() }
+        val sources = indices.distinct().mapNotNull { draft.sources.getOrNull(it - 1) }.toList()
+        return AiResponse(answer, sources)
     }
 
     private fun request(connection: ProviderConnection, path: String): Request.Builder {
@@ -209,5 +216,5 @@ internal fun parseChunk(kind: ProviderKind, json: JSONObject): String = when (ki
     ProviderKind.OLLAMA, ProviderKind.BRIDGE -> json.optJSONObject("message")?.optString("content").orEmpty()
     ProviderKind.OPENAI, ProviderKind.COMPATIBLE ->
         json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta")?.optString("content").orEmpty()
-    ProviderKind.OFFLINE -> ""
+    ProviderKind.OFFLINE, ProviderKind.NANO -> ""
 }
