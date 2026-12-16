@@ -1,6 +1,9 @@
 package app.lifeos.data
 
 import androidx.room.ColumnInfo
+import app.lifeos.ai.AiConversation
+import app.lifeos.ai.AiTurn
+import app.lifeos.ai.ConversationDao
 import androidx.room.Dao
 import androidx.room.Fts4
 import androidx.room.FtsOptions
@@ -200,10 +203,11 @@ interface ReminderDao {
     suspend fun delete(id: Long)
 }
 
-@Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class],
-    version = 3, exportSchema = true)
+@Database(entities = [CapturedItem::class, Task::class, CaptureSearch::class, TaskSearch::class, Reminder::class,
+    AiConversation::class, AiTurn::class], version = 4, exportSchema = true)
 abstract class LifeDatabase : RoomDatabase() {
     abstract fun captures(): CaptureDao
     abstract fun tasks(): TaskDao
     abstract fun reminders(): ReminderDao
+    abstract fun conversations(): ConversationDao
 }

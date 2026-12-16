@@ -1,7 +1,6 @@
 package app.lifeos.ui
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +77,7 @@ fun BriefingScreen(
                     val at = checkNotNull(parsed)
                     model.briefingTime(slot, at.hour * 60 + at.minute)
                     edit = false
-                    if (!model.canPostNotifications() && Build.VERSION.SDK_INT >= 33) {
+                    if (!model.canPostNotifications()) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }) { Text("Save time") }

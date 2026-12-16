@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.view.WindowManager
 import app.lifeos.ui.AppLock
 import app.lifeos.ui.LifeTheme
+import app.lifeos.ai.AiViewModel
 import app.lifeos.ui.Onboarding
 import app.lifeos.data.DisplayPreferences
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     private val model: LifeViewModel by viewModels()
+    private val ai: AiViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -43,7 +45,7 @@ class MainActivity : FragmentActivity() {
                     LifeTheme(display) { AppLock(this@MainActivity, model::unlock) }
                 } else if (!current.onboarded) {
                     LifeTheme(display) { Onboarding { model.finishOnboarding() } }
-                } else LifeOs(model)
+                } else LifeOs(model, ai)
             }
         }
         consumeShare(intent)

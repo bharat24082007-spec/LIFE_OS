@@ -1,7 +1,6 @@
 package app.lifeos.ui
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +44,7 @@ fun TaskReminder(task: Task, model: LifeViewModel) {
     if (current != null) Text("Scheduled for ${displayTime.format(current)}")
     if (!model.canPostNotifications()) {
         Text("Android notification permission is needed to show reminders.")
-        if (Build.VERSION.SDK_INT >= 33) TextButton(
+        TextButton(
             onClick = { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
         ) { Text("Allow reminder notifications") }
     }
@@ -81,7 +80,7 @@ fun TaskReminder(task: Task, model: LifeViewModel) {
                 TextButton(enabled = valid, onClick = {
                     model.remind(task.id, checkNotNull(at), cadence)
                     open = false
-                    if (!model.canPostNotifications() && Build.VERSION.SDK_INT >= 33) {
+                    if (!model.canPostNotifications()) {
                         permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }) { Text("Schedule") }

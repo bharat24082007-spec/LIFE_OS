@@ -1,6 +1,7 @@
 package app.lifeos.privacy
 
 import android.content.Context
+import app.lifeos.ai.ProviderSettingsStore
 import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -40,7 +41,8 @@ class PrivacyStore @Inject constructor(
     private val reminders: ReminderScheduler,
     private val briefings: DayBriefScheduler,
     private val notifications: NotificationSettings,
-    private val clock: Clock
+    private val clock: Clock,
+    private val providers: ProviderSettingsStore
 ) {
     private val lock = booleanPreferencesKey("app_lock")
     private val retention = intPreferencesKey("retention_days")
@@ -83,10 +85,12 @@ class PrivacyStore @Inject constructor(
 
     suspend fun deleteSavedData() = withContext(Dispatchers.IO) {
         notifications.clearAllowlist()
+        providers.clear()
         BriefSlot.entries.forEach { briefings.set(it, -1) }
         val (scheduled, attachments) = db.withTransaction {
             val scheduled = db.reminders().all().map { it.taskId }
             val attachments = db.captures().attachmentsBefore(Long.MAX_VALUE)
+            db.conversations().deleteAll()
             db.tasks().deleteAll()
             db.captures().deleteBefore(Long.MAX_VALUE)
             scheduled to attachments

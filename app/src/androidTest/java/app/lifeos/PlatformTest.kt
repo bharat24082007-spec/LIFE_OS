@@ -9,6 +9,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.lifeos.capture.ImportManager
+import app.lifeos.ai.ProviderSettingsStore
 import app.lifeos.capture.ImportEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ class PlatformTest {
         val manager = ImportManager(context, repository, clock)
         val file = manager.file(UUID.randomUUID().toString())
         val store = PrivacyStore(context, db, manager, ReminderScheduler(context, db),
-            DayBriefScheduler(context, repository), NotificationSettings(context), clock)
+            DayBriefScheduler(context, repository), NotificationSettings(context), clock, ProviderSettingsStore(context))
         try {
             repository.saveNote(null, "Synthetic observatory note", "The west entrance opens at dusk.")
             repository.saveTask(null, "Pack a red flashlight", "", "2027-02-22", Priority.HIGH)

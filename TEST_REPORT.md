@@ -6,3 +6,7 @@ The published source checkpoint is `06c85f3`, tagged `v1-mvp-verified`. A fresh 
 
 All 11 Android tests passed on the isolated Android 17 emulator `LifeOS_V2`. The suite covered shared text, the offline OCR fixture, search, tasks, notifications, reminder posting, ZIP export and migration from plaintext SQLite to SQLCipher. The existing emulator and its app data were kept separate from the test instance.
 
+## V2 provider milestone
+
+The debug APK and test APK built successfully. All 12 JVM tests and 13 Android tests passed on the dedicated API 37 emulator without a default network. Android Lint reported zero errors. Added coverage for the version 3→4 migration, durable conversation creation, renaming and deletion, protocol parsing, and rejection of unsafe provider addresses. Live third-party endpoints were not contacted.
+

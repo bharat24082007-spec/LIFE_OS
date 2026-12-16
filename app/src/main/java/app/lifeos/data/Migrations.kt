@@ -22,6 +22,18 @@ val CaptureMigration = object : Migration(1, 2) {
     }
 }
 
+val ConversationMigration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS ai_conversations (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, updatedAt INTEGER NOT NULL)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS ai_turns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, conversationId INTEGER NOT NULL,
+            question TEXT NOT NULL, answer TEXT NOT NULL, citations TEXT NOT NULL, provider TEXT NOT NULL,
+            FOREIGN KEY(conversationId) REFERENCES ai_conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE
+        )""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_ai_turns_conversationId ON ai_turns(conversationId)")
+    }
+}
+
 val ReminderMigration = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS reminders (

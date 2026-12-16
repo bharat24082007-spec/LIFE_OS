@@ -4,7 +4,6 @@ import android.net.Uri
 import app.lifeos.privacy.PrivacyStore
 import app.lifeos.privacy.PrivacyPreferences
 import androidx.lifecycle.ViewModel
-import app.lifeos.ai.LifeAi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import app.lifeos.notify.BriefPreferences
@@ -50,7 +49,6 @@ class LifeViewModel @Inject constructor(
     private val notificationSettings: NotificationSettings,
     private val briefScheduler: DayBriefScheduler,
     private val database: LifeDatabase,
-    private val lifeAi: LifeAi,
     private val privacyStore: PrivacyStore
 ) : ViewModel() {
     private val noticeChannel = Channel<Notice>(Channel.BUFFERED)
@@ -91,25 +89,6 @@ class LifeViewModel @Inject constructor(
         perform("Couldn’t restore reminders.") { reminderScheduler.refreshAll() }
     }
 
-    private val turns = MutableStateFlow<List<ConversationTurn>>(emptyList())
-    private val answeringState = MutableStateFlow(false)
-    val conversation = turns.asStateFlow()
-    val answering = answeringState.asStateFlow()
-
-    fun ask(question: String) {
-        if (!answeringState.compareAndSet(false, true)) return
-        perform("LifeAI couldn’t answer. Try again.") {
-            try {
-                val answer = lifeAi.answer(question)
-                turns.value = (turns.value + ConversationTurn(question, answer)).takeLast(30)
-            } finally {
-                answeringState.value = false
-            }
-        }
-    }
-
-    fun clearConversation() { turns.value = emptyList() }
-
     private val unlockState = MutableStateFlow(false)
     val unlocked = unlockState.asStateFlow()
 
@@ -129,7 +108,6 @@ class LifeViewModel @Inject constructor(
     }
     fun erase() = perform("Couldn’t delete all saved data.") {
         privacyStore.deleteSavedData()
-        clearConversation()
         noticeChannel.send(Notice("Saved data deleted"))
     }
 

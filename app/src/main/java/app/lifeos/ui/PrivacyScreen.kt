@@ -25,7 +25,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun PrivacyScreen(model: LifeViewModel) {
+fun PrivacyScreen(model: LifeViewModel, stopAi: () -> Unit) {
     val context = LocalContext.current
     val settings by model.privacy.collectAsStateWithLifecycle()
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -77,8 +77,8 @@ fun PrivacyScreen(model: LifeViewModel) {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Delete saved LifeOS data?") },
-        text = { Text("This permanently deletes captures, tasks and reminders, turns off briefings, and clears the notification allowlist.") },
-        confirmButton = { TextButton(onClick = { confirm = false; model.erase() }) { Text("Delete all") } },
+        text = { Text("This permanently deletes captures, tasks, reminders, and AI conversations. It also removes the saved AI provider key, turns off briefings, and clears the notification allowlist.") },
+        confirmButton = { TextButton(onClick = { confirm = false; stopAi(); model.erase() }) { Text("Delete all") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
     )
 }

@@ -16,9 +16,11 @@ object NotificationPolicy {
 
     fun accepts(packageName: String, text: String, allowlist: Set<String>, secret: Boolean): Boolean {
         if (secret || packageName !in allowlist || sensitivePackage.containsMatchIn(packageName)) return false
-        if (sensitiveText.containsMatchIn(text)) return false
-        return !(ambiguousCode.containsMatchIn(text) && code.containsMatchIn(text))
+        return !sensitive(text)
     }
+
+    fun sensitive(text: String): Boolean =
+        sensitiveText.containsMatchIn(text) || (ambiguousCode.containsMatchIn(text) && code.containsMatchIn(text))
 
     fun important(text: String): Boolean =
         CaptureIntelligence.inspect(text).action != null ||

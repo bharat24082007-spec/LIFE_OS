@@ -37,7 +37,7 @@ object DataModule {
     fun database(@ApplicationContext context: Context): LifeDatabase =
         Room.databaseBuilder(context, LifeDatabase::class.java, "lifeos-secure.db")
             .openHelperFactory(EncryptedDatabaseFactory(context))
-            .addMigrations(CaptureMigration, ReminderMigration)
+            .addMigrations(CaptureMigration, ReminderMigration, ConversationMigration)
             .build()
 
     @Provides
@@ -48,7 +48,7 @@ object DataModule {
 class LifeRepository @Inject constructor(
     private val database: LifeDatabase,
     private val clock: Clock,
-    @ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context
 ) {
     private val captureDao = database.captures()
     private val taskDao = database.tasks()
